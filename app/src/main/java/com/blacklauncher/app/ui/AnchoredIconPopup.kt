@@ -1,0 +1,405 @@
+package com.blacklauncher.app.ui
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.Typeface
+import android.net.Uri
+import android.provider.Settings
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.DrawableCompat
+import com.blacklauncher.app.R
+import com.blacklauncher.app.data.LauncherRepository
+import com.blacklauncher.app.model.AppEntry
+import com.blacklauncher.app.model.HomeItem
+
+/**
+ * Floating icon-anchored contextual popover (VoidLauncher / Pixel Launcher style).
+ * Appears right above/below the held icon with shortcuts, live notification preview,
+ * and 1-tap quick action icons. Dismisses automatically when finger starts dragging.
+ */
+class AnchoredIconPopup(
+    private val rootFrame: FrameLayout,
+    private val repo: LauncherRepository
+) {
+    private var scrimOverlay: FrameLayout? = null
+
+    val isShowing: Boolean
+        get() = scrimOverlay != null
+
+    fun dismiss() {
+        val current = scrimOverlay ?: return
+        scrimOverlay = null
+        current.animate()
+            .alpha(0f)
+            .setDuration(100L)
+            .withEndAction { rootFrame.removeView(current) }
+            .start()
+    }
+
+    fun showForApp(
+        anchorView: View,
+        app: AppEntry,
+        homeShortcut: HomeItem.AppShortcut? = null,
+        onAddToDesktop: (() -> Unit)? = null
+    ) {
+        dismiss()
+        val ctx = rootFrame.context
+        val prefs = repo.prefs.value
+        val accent = prefs.resolvedAccentColor
+        val shortcuts = repo.getAppShortcuts(app)
+
+        val anchorRect = computeRectInRoot(anchorView)
+        val scrim = createScrim(ctx)
+
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            isClickable = true
+            val p = UiKit.dp(ctx, 12f)
+            setPadding(p, p, p, p)
+            background = UiKit.roundedBg(
+                Color.argb(242, 16, 17, 24),
+                UiKit.dp(ctx, 18f).toFloat(),
+                Color.argb(95, Color.red(accent), Color.green(accent), Color.blue(accent)),
+                UiKit.dp(ctx, 1f)
+            )
+            elevation = UiKit.dp(ctx, 14f).toFloat()
+        }
+
+        // Title + Category
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(UiKit.dp(ctx, 2f), 0, UiKit.dp(ctx, 2f), UiKit.dp(ctx, 8f))
+        }
+        header.addView(TextView(ctx).apply {
+            text = app.displayLabel
+            textSize = 14.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(UiKit.COLOR_TEXT_PRIMARY)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        card.addView(header)
+
+        // Quick Action Icon Strip (★, ✏, 🔒, ℹ, ✕/🗑)
+        val actionStrip = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = UiKit.dp(ctx, 6f) }
+        }
+
+        fun addStripBtn(symbol: String, desc: String, tint: Int = UiKit.COLOR_TEXT_PRIMARY, action: () -> Unit) {
+            val btn = TextView(ctx).apply {
+                text = symbol
+                contentDescription = desc
+                textSize = 15f
+                gravity = Gravity.CENTER
+                setTextColor(tint)
+                val s = UiKit.dp(ctx, 40f)
+                layoutParams = LinearLayout.LayoutParams(s, s).apply {
+                    marginEnd = UiKit.dp(ctx, 6f)
+                }
+                background = UiKit.rippleRounded(UiKit.COLOR_PILL, UiKit.dp(ctx, 12f).toFloat(), UiKit.COLOR_BORDER, 1)
+                setOnClickListener {
+                    dismiss()
+                    action()
+                }
+            }
+            actionStrip.addView(btn)
+        }
+
+        fun addStripIconBtn(iconRes: Int, desc: String, tint: Int = UiKit.COLOR_TEXT_PRIMARY, action: () -> Unit) {
+            val btn = ImageView(ctx).apply {
+                contentDescription = desc
+                val d = ContextCompat.getDrawable(ctx, iconRes)?.mutate()
+                if (d != null) {
+                    DrawableCompat.setTint(d, tint)
+                    setImageDrawable(d)
+                }
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                val p = UiKit.dp(ctx, 10f)
+                setPadding(p, p, p, p)
+                val s = UiKit.dp(ctx, 40f)
+                layoutParams = LinearLayout.LayoutParams(s, s).apply {
+                    marginEnd = UiKit.dp(ctx, 6f)
+                }
+                background = UiKit.rippleRounded(UiKit.COLOR_PILL, UiKit.dp(ctx, 12f).toFloat(), UiKit.COLOR_BORDER, 1)
+                setOnClickListener {
+                    dismiss()
+                    action()
+                }
+            }
+            actionStrip.addView(btn)
+        }
+
+        addStripBtn(if (app.isFavorite) "★" else "☆", "Избранное", if (app.isFavorite) accent else UiKit.COLOR_TEXT_PRIMARY) {
+            repo.toggleFavorite(app.key)
+        }
+        addStripBtn("✎", "Переименовать") {
+            FolderAndActionDialogs.showRenameDialog(ctx, "Переименовать", app.displayLabel) { name ->
+                repo.renameApp(app.key, name)
+            }
+        }
+        addStripIconBtn(R.drawable.ic_lock_mono, "Скрыть", UiKit.COLOR_TEXT_PRIMARY) {
+            repo.setHidden(app.key, true)
+            Toast.makeText(ctx, "${app.displayLabel} скрыт в Vault", Toast.LENGTH_SHORT).show()
+        }
+        addStripBtn("i", "О приложении") {
+            runCatching {
+                ctx.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", app.key.packageName, null)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+            }
+        }
+        if (homeShortcut != null) {
+            addStripBtn("✕", "Убрать с экрана", UiKit.COLOR_DANGER) {
+                if (prefs.desktopLocked) {
+                    Toast.makeText(ctx, "Рабочий стол закреплён", Toast.LENGTH_SHORT).show()
+                } else {
+                    repo.removeHomeItem(homeShortcut.id)
+                }
+            }
+        } else {
+            addStripBtn("✕", "Удалить", UiKit.COLOR_DANGER) {
+                runCatching {
+                    @Suppress("DEPRECATION")
+                    ctx.startActivity(
+                        Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.key.packageName, null))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+            }
+        }
+        card.addView(actionStrip)
+
+        // Live Notification Preview (when active notifications exist for this app)
+        if (prefs.effectiveShowDots && app.badgeCount > 0 && !app.notificationPreview.isNullOrBlank()) {
+            val notifRow = TextView(ctx).apply {
+                text = "• ${app.notificationPreview}"
+                textSize = 12.5f
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(UiKit.COLOR_TEXT_PRIMARY)
+                val p = UiKit.dp(ctx, 9f)
+                setPadding(p, p, p, p)
+                background = UiKit.rippleRounded(
+                    Color.argb(40, Color.red(accent), Color.green(accent), Color.blue(accent)),
+                    UiKit.dp(ctx, 10f).toFloat(),
+                    Color.argb(90, Color.red(accent), Color.green(accent), Color.blue(accent)),
+                    1
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = UiKit.dp(ctx, 6f) }
+                setOnClickListener {
+                    dismiss()
+                    repo.launchApp(ctx, app)
+                }
+            }
+            card.addView(notifRow)
+        }
+
+        // Native LauncherApps Dynamic / Manifest Shortcuts (crisp monochrome vector bolt)
+        for (sc in shortcuts) {
+            val scLabel = sc.shortLabel?.toString() ?: sc.longLabel?.toString() ?: continue
+            val scRow = TextView(ctx).apply {
+                text = scLabel
+                textSize = 13.5f
+                gravity = Gravity.CENTER_VERTICAL
+                compoundDrawablePadding = UiKit.dp(ctx, 8f)
+                setTextColor(UiKit.COLOR_TEXT_PRIMARY)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                val bolt = ContextCompat.getDrawable(ctx, R.drawable.ic_bolt)?.mutate()
+                if (bolt != null) {
+                    val bs = UiKit.dp(ctx, 14f)
+                    bolt.setBounds(0, 0, bs, bs)
+                    DrawableCompat.setTint(bolt, accent)
+                    setCompoundDrawablesRelative(bolt, null, null, null)
+                }
+                val ph = UiKit.dp(ctx, 10f)
+                val pv = UiKit.dp(ctx, 9f)
+                setPadding(ph, pv, ph, pv)
+                background = UiKit.rippleRounded(UiKit.COLOR_PILL, UiKit.dp(ctx, 10f).toFloat(), UiKit.COLOR_BORDER, 1)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = UiKit.dp(ctx, 5f) }
+                setOnClickListener {
+                    dismiss()
+                    repo.startShortcut(sc)
+                }
+            }
+            card.addView(scRow)
+        }
+
+        // Convenience desktop/dock add row when opened inside App Drawer
+        if (homeShortcut == null) {
+            val quickRow = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = UiKit.dp(ctx, 2f) }
+            }
+            val toHome = TextView(ctx).apply {
+                text = "+ На стол"
+                textSize = 12.5f
+                gravity = Gravity.CENTER
+                setTextColor(accent)
+                val pv = UiKit.dp(ctx, 8f)
+                setPadding(UiKit.dp(ctx, 8f), pv, UiKit.dp(ctx, 8f), pv)
+                background = UiKit.rippleRounded(UiKit.COLOR_PILL, UiKit.dp(ctx, 10f).toFloat(), UiKit.COLOR_BORDER, 1)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = UiKit.dp(ctx, 6f)
+                }
+                setOnClickListener {
+                    dismiss()
+                    if (onAddToDesktop != null) onAddToDesktop() else repo.addAppToDesktop(app.key)
+                }
+            }
+            val toDock = TextView(ctx).apply {
+                text = "+ В Док"
+                textSize = 12.5f
+                gravity = Gravity.CENTER
+                setTextColor(UiKit.COLOR_TEXT_SECONDARY)
+                val pv = UiKit.dp(ctx, 8f)
+                setPadding(UiKit.dp(ctx, 8f), pv, UiKit.dp(ctx, 8f), pv)
+                background = UiKit.rippleRounded(UiKit.COLOR_PILL, UiKit.dp(ctx, 10f).toFloat(), UiKit.COLOR_BORDER, 1)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                setOnClickListener {
+                    dismiss()
+                    repo.addAppToDock(app.key)
+                }
+            }
+            quickRow.addView(toHome)
+            quickRow.addView(toDock)
+            card.addView(quickRow)
+        }
+
+        positionAndShowCard(ctx, scrim, card, anchorRect)
+    }
+
+    fun showForPinnedShortcut(anchorView: View, item: HomeItem.PinnedShortcut) {
+        dismiss()
+        val ctx = rootFrame.context
+        val accent = repo.prefs.value.resolvedAccentColor
+        val anchorRect = computeRectInRoot(anchorView)
+        val scrim = createScrim(ctx)
+
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            isClickable = true
+            val p = UiKit.dp(ctx, 12f)
+            setPadding(p, p, p, p)
+            background = UiKit.roundedBg(
+                Color.argb(242, 16, 17, 24),
+                UiKit.dp(ctx, 18f).toFloat(),
+                Color.argb(95, Color.red(accent), Color.green(accent), Color.blue(accent)),
+                UiKit.dp(ctx, 1f)
+            )
+            elevation = UiKit.dp(ctx, 14f).toFloat()
+        }
+        card.addView(TextView(ctx).apply {
+            text = item.label
+            textSize = 14.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(UiKit.COLOR_TEXT_PRIMARY)
+            setPadding(0, 0, 0, UiKit.dp(ctx, 8f))
+        })
+        card.addView(TextView(ctx).apply {
+            text = "✕ Убрать ярлык"
+            textSize = 13.5f
+            setTextColor(UiKit.COLOR_DANGER)
+            val p = UiKit.dp(ctx, 10f)
+            setPadding(p, p, p, p)
+            background = UiKit.rippleRounded(UiKit.COLOR_PILL, UiKit.dp(ctx, 10f).toFloat(), UiKit.COLOR_BORDER, 1)
+            setOnClickListener {
+                dismiss()
+                if (!repo.prefs.value.desktopLocked) {
+                    repo.removeHomeItem(item.id)
+                }
+            }
+        })
+        positionAndShowCard(ctx, scrim, card, anchorRect)
+    }
+
+    private fun createScrim(ctx: Context): FrameLayout = FrameLayout(ctx).apply {
+        layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        setBackgroundColor(Color.argb(72, 0, 0, 0))
+        setOnClickListener { dismiss() }
+    }
+
+    private fun positionAndShowCard(ctx: Context, scrim: FrameLayout, card: View, anchorRect: Rect) {
+        val cardW = UiKit.dp(ctx, 256f).coerceAtMost(rootFrame.width - UiKit.dp(ctx, 24f))
+        card.measure(
+            View.MeasureSpec.makeMeasureSpec(cardW, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val cardH = card.measuredHeight
+        val margin = UiKit.dp(ctx, 12f)
+        val gap = UiKit.dp(ctx, 10f)
+
+        val left = (anchorRect.centerX() - cardW / 2).coerceIn(margin, (rootFrame.width - cardW - margin).coerceAtLeast(margin))
+        val placeAbove = anchorRect.top - cardH - gap > UiKit.dp(ctx, 48f)
+        val top = if (placeAbove) {
+            anchorRect.top - cardH - gap
+        } else {
+            (anchorRect.bottom + gap).coerceAtMost((rootFrame.height - cardH - margin).coerceAtLeast(margin))
+        }
+
+        val lp = FrameLayout.LayoutParams(cardW, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            leftMargin = left
+            topMargin = top
+        }
+        scrim.addView(card, lp)
+        rootFrame.addView(scrim)
+        scrimOverlay = scrim
+
+        // Origin-anchored micro-entrance (never scale(0))
+        card.pivotX = (anchorRect.centerX() - left).toFloat().coerceIn(0f, cardW.toFloat())
+        card.pivotY = if (placeAbove) cardH.toFloat() else 0f
+        card.scaleX = 0.92f
+        card.scaleY = 0.92f
+        card.alpha = 0f
+        card.animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .alpha(1f)
+            .setDuration(140L)
+            .setInterpolator(WindowAnimationController.EASE_OUT_STRONG)
+            .start()
+    }
+
+    private fun computeRectInRoot(view: View): Rect {
+        val rootLoc = IntArray(2)
+        val viewLoc = IntArray(2)
+        rootFrame.getLocationOnScreen(rootLoc)
+        view.getLocationOnScreen(viewLoc)
+        val l = viewLoc[0] - rootLoc[0]
+        val t = viewLoc[1] - rootLoc[1]
+        return Rect(l, t, l + view.width, t + view.height)
+    }
+}

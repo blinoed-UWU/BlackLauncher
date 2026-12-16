@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Black Launcher v4.0 — OLED Android-лаунчер и ИИ-Студия функций</title>
+  <meta name="description" content="Сверхлёгкий Android-лаунчер весом 991 КБ: True Black OLED, Liquid Frosted Glass с GPU-блюром, непрерывный drag-and-drop и встроенный конструктор ИИ-функций без доступа к интернету.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" type="image/svg+xml" href="assets/icon-stealth-apex.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="Black Launcher главная">
+        <img src="assets/icon-stealth-apex.svg" alt="" width="30" height="30">
+        <span>Black Launcher</span>
+      </a>
+      <nav class="main-nav" aria-label="Навигация по странице">
+        <a href="#screens">Экраны</a>
+        <a href="#neural-studio">ИИ-Студия</a>
+        <a href="#atelier">Детализация</a>
+        <a href="#specs">Замеры</a>
+        <a href="https://github.com/blinoed-UWU/BlackLauncher" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="https://github.com/blinoed-UWU/BlackLauncher/releases/download/v4.0.0/BlackLauncher-v4.0.0-release.apk">
+        Скачать APK
+      </a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="top" class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="release-line">
+            <span class="version-pill">v4.0.0 Neural &amp; Atelier</span>
+            <span class="meta-fact">Android 8.0–15+</span>
+            <span class="meta-fact">991 КБ</span>
+          </div>
+
+          <h1>Чёрный Android-лаунчер весом меньше мегабайта, который растёт с помощью нейросети.</h1>
+
+          <p class="hero-lead">
+            Полноценный ежедневный домашний экран на чистом Kotlin без тяжёлых фреймворков.
+            Плавно работает даже на 2 ГБ ОЗУ, поддерживает True Black OLED и Liquid Frosted Glass с GPU-блюром,
+            а встроенная ИИ-Студия позволяет создавать свои виджеты, команды поиска, сценарии и темы без разрешения на интернет.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="https://github.com/blinoed-UWU/BlackLauncher/releases/download/v4.0.0/BlackLauncher-v4.0.0-release.apk">
+              Скачать BlackLauncher-v4.0.0-release.apk
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/blinoed-UWU/BlackLauncher" target="_blank" rel="noopener">
+              Открыть на GitHub
+            </a>
+          </div>
+
+          <div class="checksum-box">
+            <div class="checksum-head">
+              <span>SHA-256 подписанного APK (v2)</span>
+              <button type="button" class="inline-copy" id="copyShaBtn">Скопировать</button>
+            </div>
+            <code id="apkSha256">eb696a424ab1916ea5b0b7a5ad5122caf06aad186b0a56edaad6d890c0b5c69f</code>
+          </div>
+
+          <dl class="hero-metrics" aria-label="Ключевые характеристики">
+            <div>
+              <dt>Интернет и камера</dt>
+              <dd>0 разрешений</dd>
+            </div>
+            <div>
+              <dt>Медиана кадра</dt>
+              <dd>5 мс (2 мс GPU)</dd>
+            </div>
+            <div>
+              <dt>Java Heap</dt>
+              <dd>6.7 МБ</dd>
+            </div>
+            <div>
+              <dt>Юнит-тесты</dt>
+              <dd>24 / 24 пройдено</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div id="screens" class="phone-showcase">
+          <div class="phone-frame">
+            <div class="phone-screen-wrap">
+              <img
+                id="stageImage"
+                src="assets/screenshots/03-home-ai-widget.png"
+                alt="Главный экран Black Launcher v4.0 с живым ИИ-виджетом Помодоро и стеклом Liquid Glass"
+                width="1080"
+                height="2400"
+              >
+            </div>
+          </div>
+          <div class="stage-caption">
+            <strong id="stageTitle">Живой ИИ-виджет на Фокус-экране</strong>
+            <p id="stageDesc">Интерактивный таймер Помодоро, созданный описанием в ИИ-Студии, работает в режиме Liquid Frosted Glass с ледяным акцентом.</p>
+          </div>
+          <div class="stage-tabs" role="tablist" aria-label="Скриншоты Black Launcher из Waydroid">
+            <button type="button" class="stage-tab is-active" role="tab" aria-selected="true"
+              data-src="assets/screenshots/03-home-ai-widget.png"
+              data-title="Живой ИИ-виджет на Фокус-экране"
+              data-desc="Интерактивный таймер Помодоро, созданный описанием в ИИ-Студии, работает в режиме Liquid Frosted Glass с ледяным акцентом.">
+              ИИ-Виджет
+            </button>
+            <button type="button" class="stage-tab" role="tab" aria-selected="false"
+              data-src="assets/screenshots/01-home-void.png"
+              data-title="Pure Void OLED (#000000)"
+              data-desc="Двухэтажные часы Void Lockscreen, Stealth-капсула (ОЗУ, фонарик без камеры, сеть, Дзен), заметка и 5-слотовый Док.">
+              OLED Экран
+            </button>
+            <button type="button" class="stage-tab" role="tab" aria-selected="false"
+              data-src="assets/screenshots/02-neural-studio.png"
+              data-title="Встроенная ИИ-Студия функций"
+              data-desc="Офлайн-генератор по тексту, промпт-мост для ChatGPT/Gemini/Claude и безопасный импорт JSON без доступа к сети.">
+              ИИ-Студия
+            </button>
+            <button type="button" class="stage-tab" role="tab" aria-selected="false"
+              data-src="assets/screenshots/05-liquid-drawer.png"
+              data-title="App Drawer с аппаратным GPU-блюром"
+              data-desc="Стеклянное меню приложений на Android 12+ с RenderEffect, умными категориями, калькулятором %, конвертером и ИИ-командами.">
+              Liquid Меню
+            </button>
+            <button type="button" class="stage-tab" role="tab" aria-selected="false"
+              data-src="assets/screenshots/04-control-center.png"
+              data-title="Панель управления по свайпу вниз"
+              data-desc="Быстрые плитки 2×4, живые ползунки громкости и яркости, телеметрия ОЗУ/заряда и мгновенный вход в ИИ-Студию.">
+              Панель
+            </button>
+            <button type="button" class="stage-tab" role="tab" aria-selected="false"
+              data-src="assets/screenshots/06-atelier-overview.png"
+              data-title="Визуальный режим обзора столов"
+              data-desc="Щипок двумя пальцами или долгий тап открывает миниатюры столов, управление страницами, замок раскладки и живые шторки.">
+              Обзор
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="neural-studio" class="section border-top">
+      <div class="container">
+        <div class="section-intro">
+          <h2>Конструктор ИИ-функций прямо здесь</h2>
+          <p>
+            Опиши нужную функцию на русском или выбери шаблон. Конструктор соберёт проверенный модуль формата
+            <code>BlackExtensionPack v1</code>, покажет живой предпросмотр, и ты сможешь вставить JSON в приложение
+            (раздел <strong>ИИ-Студия</strong>) или скопировать промпт для ChatGPT, Gemini и Claude.
+          </p>
+        </div>
+
+        <div class="studio-layout">
+          <div class="studio-controls">
+            <label class="field-label" for="studioPrompt">Опиши новую функцию для лаунчера</label>
+            <textarea id="studioPrompt" rows="3" placeholder="Например: Таймер помодоро на 35 минут с изумрудным цветом #34D399"></textarea>
+
+            <div class="preset-chips" aria-label="Готовые примеры запросов">
+              <button type="button" class="preset-chip" data-prompt="Таймер Помодоро 35 минут с акцентом #34D399">Помодоро 35м</button>
+              <button type="button" class="preset-chip" data-prompt="Счётчик воды 8 стаканов #38BDF8">Вода 8 стак.</button>
+              <button type="button" class="preset-chip" data-prompt="Чеклист на день: Тренировка, Код, Чтение, Вода">Чеклист дня</button>
+              <button type="button" class="preset-chip" data-prompt="Обратный отсчёт до Нового года 2027-01-01 #A78BFA">Отсчёт до 2027</button>
+              <button type="button" class="preset-chip" data-prompt="Команда гх для поиска на GitHub">Команда «гх»</button>
+              <button type="button" class="preset-chip" data-prompt="Команда ндс 1.2 для расчёта">Формула НДС</button>
+              <button type="button" class="preset-chip" data-prompt="Автоматизация: если заряд ниже 20%, включай Pure OLED и дзен">Энерго-Стелс &lt;20%</button>
+              <button type="button" class="preset-chip" data-prompt="Киберпанк тема #00F0FF со стеклом и техно-часами">Тема Кибер-Лёд</button>
+            </div>
+
+            <div class="studio-form-row">
+              <div>
+                <label class="field-label" for="accentPicker">Акцент модуля</label>
+                <div class="color-row">
+                  <input type="color" id="accentPicker" value="#34D399" aria-label="Выбрать цвет акцента">
+                  <input type="text" id="accentHexInput" value="#34D399" maxlength="7" aria-label="HEX код акцента">
+                </div>
+              </div>
+              <div>
+                <label class="field-label" for="pinFocusToggle">Размещение</label>
+                <label class="checkbox-pill">
+                  <input type="checkbox" id="pinFocusToggle" checked>
+                  <span>Закрепить на Фокус-экране</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="studio-preview-wrap">
+              <div class="preview-header">
+                <span>Живой интерактивный предпросмотр</span>
+                <span id="previewKindBadge" class="kind-badge">ИИ-Виджет</span>
+              </div>
+              <div id="livePreviewCard" class="live-widget-card" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <div class="studio-output">
+            <div class="code-head">
+              <span>BlackExtensionPack v1 (JSON)</span>
+              <span class="sandbox-note">Песочница: 0 eval, белый список URI</span>
+            </div>
+            <pre class="code-box"><code id="jsonOutput"></code></pre>
+            <div class="studio-buttons">
+              <button type="button" class="btn btn-primary" id="copyJsonBtn">Скопировать JSON модуль</button>
+              <button type="button" class="btn btn-secondary" id="downloadJsonBtn">Скачать .json файл</button>
+              <button type="button" class="btn btn-ghost" id="copyAiPromptBtn">Скопировать промпт для ChatGPT / Gemini / Claude</button>
+            </div>
+            <p class="studio-status" id="studioStatus" role="status" aria-live="polite">
+              Открой Black Launcher → ИИ-Студия → Импорт JSON от ИИ и вставь скопированный код.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="atelier" class="section border-top">
+      <div class="container">
+        <div class="section-intro">
+          <h2>Детализация уровня Atelier без потери 60/120 Гц</h2>
+          <p>
+            Каждый визуальный и поведенческий параметр настраивается отдельно, при этом базовые настройки из коробки
+            автоматически подбираются под объём ОЗУ и частоту экрана устройства.
+          </p>
+        </div>
+
+        <div class="feature-matrix">
+          <article class="feature-block">
+            <h3>Тактильный Drag-and-Drop и папки</h3>
+            <p>
+              Удержание иконки на 360 мс открывает привязанное меню со шорткатами <code>LauncherApps</code> и превью уведомления.
+              Если повести палец дальше, иконка непрерывно переносится между меню, сеткой, Доком и соседними экранами,
+              а наведение на другую иконку собирает папку.
+            </p>
+          </article>
+
+          <article class="feature-block">
+            <h3>Три материала поверхностей</h3>
+            <p>
+              <strong>Pure Void OLED</strong> отключает буфер обоев ради максимальной автономности.
+              <strong>Obsidian Smoked Glass</strong> добавляет системные обои с параллаксом и зумом глубины.
+              <strong>Liquid Frosted Glass</strong> включает аппаратный GPU-блюр <code>RenderEffect</code> (Android 12+), автоматически отключаемый в профиле <code>Ultra-Light</code>.
+            </p>
+          </article>
+
+          <article class="feature-block">
+            <h3>Точная геометрия и типографика</h3>
+            <p>
+              Любой свой HEX-акцент (<code>#RRGGBB</code>), плавное скругление иконок Monarch от 8% (квадрат) до 50% (круг),
+              масштаб иконок 75–130%, масштаб и жирность подписей, внешние отступы сетки, радиус и прозрачность Дока (4–6 слотов),
+              яркость контуров стекла и 4 стиля часов.
+            </p>
+          </article>
+
+          <article class="feature-block">
+            <h3>Умный офлайн Omnibox и жесты</h3>
+            <p>
+              Поиск по приложениям с автоисправлением раскладки RU/EN, кэшированный индекс без лишних аллокаций,
+              калькулятор с процентами (<code>3500 - 15%</code>), конвертер величин (<code>100 km to mi</code>),
+              ваши ИИ-команды, а также настройка свайпа вниз, двойного тапа и кнопки Home.
+            </p>
+          </article>
+
+          <article class="feature-block">
+            <h3>Полная поддержка экосистемы Android</h3>
+            <p>
+              Системные виджеты с 4-сторонним изменением размера, перетаскиваемые и масштабируемые ИИ-виджеты на сетке,
+              приём закреплённых PWA-ярлыков из Chrome/браузеров, числовые бейджи уведомлений, Hidden Vault с солёным SHA-256 PIN
+              и переносимый JSON-бэкап v4.
+            </p>
+          </article>
+
+          <article class="feature-block">
+            <h3>Оптимизация под слабые телефоны</h3>
+            <p>
+              Никакого Jetpack Compose, WebView или Material-раздувания: чистый Kotlin, кастомный O(N) <code>CellGridLayout</code>
+              с нулевыми аллокациями в <code>dispatchDraw</code>, SQLite WAL, кэш иконок по профилю ОЗУ (6 / 16 / 28 МБ)
+              и аппаратные слои строго на время анимации.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="specs" class="section border-top">
+      <div class="container specs-grid">
+        <div>
+          <h2>Проверенные факты и приватность</h2>
+          <p class="specs-lead">
+            Каждая сборка проверяется через <code>aapt2</code>, <code>apksigner</code>, JUnit и живой прогон в Waydroid (Android 13, 1080×2400) в роли системного <code>HOME</code>.
+          </p>
+          <div class="install-steps">
+            <h3>Установка за 3 шага</h3>
+            <ol>
+              <li>Скачай подписанный <strong>BlackLauncher-v4.0.0-release.apk</strong> с GitHub Releases.</li>
+              <li>Установи APK на Android 8.0+ (при запросе разреши установку из браузера или файлового менеджера).</li>
+              <li>Нажми кнопку «Домой» и выбери <strong>Black Launcher</strong> лаунчером по умолчанию.</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="spec-table-wrap">
+          <table class="spec-table">
+            <caption class="sr-only">Технические характеристики Black Launcher v4.0.0</caption>
+            <tbody>
+              <tr>
+                <th scope="row">Версия и API</th>
+                <td>v4.0.0 (code 4) · Android 8.0–15+ (minSdk 26 / targetSdk 35)</td>
+              </tr>
+              <tr>
+                <th scope="row">Размер Release APK</th>
+                <td>991 КБ (R8 minify + shrinkResources + подпись v2)</td>
+              </tr>
+              <tr>
+                <th scope="row">Сетевой доступ</th>
+                <td>Отсутствует (<code>0</code> разрешений <code>INTERNET</code>)</td>
+              </tr>
+              <tr>
+                <th scope="row">Камера</th>
+                <td>Не требуется (фонарик работает через <code>CameraManager.setTorchMode</code>)</td>
+              </tr>
+              <tr>
+                <th scope="row">Фреймтайм (Waydroid)</th>
+                <td>50-й перц. 5 мс (GPU 2 мс) · 90-й перц. 10 мс · 95-й перц. 16 мс</td>
+              </tr>
+              <tr>
+                <th scope="row">Память (dumpsys)</th>
+                <td>Java Heap 6.7 МБ · Автонастройка от 2 ГБ ОЗУ</td>
+              </tr>
+              <tr>
+                <th scope="row">Автотесты</th>
+                <td>24 / 24 JUnit-теста (поиск, математика, конвертер, бэкап, ИИ-песочница)</td>
+              </tr>
+              <tr>
+                <th scope="row">Лицензия</th>
+                <td>MIT · Открытый исходный код на GitHub</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer border-top">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/icon-stealth-apex.svg" alt="" width="24" height="24">
+        <span>Black Launcher · MIT License</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/blinoed-UWU/BlackLauncher/releases/latest" target="_blank" rel="noopener">Релизы GitHub</a>
+        <a href="https://github.com/blinoed-UWU/BlackLauncher/blob/main/docs/NEURAL_EXTENSIONS_SPEC.md" target="_blank" rel="noopener">Спецификация ИИ-модулей</a>
+        <a href="https://github.com/blinoed-UWU/BlackLauncher/blob/main/CHANGELOG.md" target="_blank" rel="noopener">История версий</a>
+        <a href="https://github.com/blinoed-UWU/BlackLauncher" target="_blank" rel="noopener">Исходный код</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
