@@ -277,9 +277,9 @@ class LauncherActivity : AppCompatActivity() {
                     onFallbackOpenSearch = { drawerView.open(focusSearch = true) }
                 )
             }
-            onPinchOverview = { setEditOverviewMode(true) }
+            onPinchOverview = { this@LauncherActivity.setEditOverviewMode(true) }
             onDoubleTapEmpty = { handleDoubleTapAction() }
-            onLongPressEmpty = { setEditOverviewMode(true) }
+            onLongPressEmpty = { this@LauncherActivity.setEditOverviewMode(true) }
         }
 
         workspaceColumn = LinearLayout(this).apply {
@@ -1378,7 +1378,7 @@ class LauncherActivity : AppCompatActivity() {
                     onRebindWidget = { widget -> rebindRestoredWidget(widget) }
                     onEmptyTapAt = { rx, ry -> triggerLiquidRippleIfEnabled(rx, ry) }
                     onDoubleTapEmpty = { handleDoubleTapAction() }
-                    onLongPressEmpty = { setEditOverviewMode(true) }
+                    onLongPressEmpty = { this@LauncherActivity.setEditOverviewMode(true) }
                     onWidgetLongPress = { widget ->
                         androidx.appcompat.app.AlertDialog.Builder(
                             this@LauncherActivity,
@@ -1435,7 +1435,7 @@ class LauncherActivity : AppCompatActivity() {
                     neuralActionHost = createNeuralActionHost()
                     onEmptyTapAt = { rx, ry -> triggerLiquidRippleIfEnabled(rx, ry) }
                     onDoubleTapEmpty = { handleDoubleTapAction() }
-                    onLongPressEmpty = { setEditOverviewMode(true) }
+                    onLongPressEmpty = { this@LauncherActivity.setEditOverviewMode(true) }
                     onResizeWidgetBounds = { itemId, nx, ny, sx, sy ->
                         repo.resizeWidgetBounds(itemId, nx, ny, sx, sy)
                     }

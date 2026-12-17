@@ -73,20 +73,18 @@
 
 ---
 
-## Скриншоты (базовый прогон Waydroid v4.0, Android 13, 1080×2400)
+## Скриншоты (живой прогон v5.0.0 в Waydroid, Android 13, 1080×2400)
 
 <p align="center">
-  <img src="docs/assets/screenshots/03-home-ai-widget.png" width="30%" alt="Фокус-экран Black Launcher" />
-  <img src="docs/assets/screenshots/02-neural-studio.png" width="30%" alt="Встроенная ИИ-Студия функций" />
-  <img src="docs/assets/screenshots/05-liquid-drawer.png" width="30%" alt="App Drawer с аппаратным GPU-блюром" />
+  <img src="docs/assets/screenshots/home_focus.png" width="30%" alt="Фокус-экран v5.0.0 с 4-карточным стеком виджетов и телеметрией" />
+  <img src="docs/assets/screenshots/app_drawer.png" width="30%" alt="App Drawer v5.0.0 с волновым алфавитом, OLED-лупой и чипами #тегов" />
+  <img src="docs/assets/screenshots/home_grid.png" width="30%" alt="Классическая сетка с Cover-папкой и стеклянным Доком" />
 </p>
 <p align="center">
-  <img src="docs/assets/screenshots/01-home-void.png" width="30%" alt="Pure Void OLED домашний экран" />
-  <img src="docs/assets/screenshots/04-control-center.png" width="30%" alt="Встроенная Панель управления" />
-  <img src="docs/assets/screenshots/06-atelier-overview.png" width="30%" alt="Визуальный режим обзора и редактирования" />
+  <img src="docs/assets/screenshots/control_center.png" width="30%" alt="Встроенная Панель управления поверх аппаратного GPU-блюра" />
+  <img src="docs/assets/screenshots/neural_studio.png" width="30%" alt="Встроенная офлайн ИИ-Студия функций (0 Internet)" />
+  <img src="docs/assets/screenshots/settings.png" width="30%" alt="Настройки v5.0.0: Auto-Tune, тактильные пружины, GPU-каскады и волновой алфавит" />
 </p>
-
-*(Показаны проверенные снимки базовой серии Waydroid v4.0; live-прогон v5.0.0 в Waydroid будет добавлен после перезагрузки ядра сборочного хоста. Живое превью всех экранов v5.0.0 доступно в [Live Ателье на сайте](https://blinoed-uwu.github.io/BlackLauncher/#atelier-live).)*
 
 ---
 
@@ -138,13 +136,13 @@ flowchart TD
 |---|---|
 | Архитектура | Чистый Kotlin + Android Views/Canvas + SQLite WAL v4 (без Compose и Material) |
 | Версия (`aapt2 dump badging`) | `com.blacklauncher.app` · `versionCode=5` · `versionName="5.0.0"` · API `26–35` |
-| Размер подписанного Release APK | **1021.0 КБ** (`0.997 МБ` · `1 045 501` байт · `R8 minify` + `shrinkResources`) |
-| Разрешения `INTERNET` и `CAMERA` | **0** (`aapt2 dump permissions` PASS · автоматический gate в CI) |
+| Размер подписанного Release APK | **1021.0 КБ** (`0.997 МБ` · `1 045 513` байт · `R8 minify` + `shrinkResources`) |
+| Разрешения `INTERNET` и `CAMERA` | **0** (`aapt2 dump permissions` PASS · `0` сокетов · `0` WebView · автоматический gate в CI) |
 | Цифровая подпись (`apksigner verify`) | **PASS** (APK Signature Scheme v2, 1 подписант) |
-| Автотесты и Lint | **37 / 37 JUnit4** (9 наборов, 0 ошибок) + `lintVitalRelease` PASS |
-| SHA-256 (`BlackLauncher-v5.0.0-release.apk`) | `986f1a08afb06c56f8592515bf331145a62f576fefe0882eabc816b45c018e77` |
-| Фреймтайм (база v4.0 Waydroid) | **50th: 5 мс** (GPU 2 мс) · **90th: 10 мс** (GPU 5 мс) · **95th: 16 мс** *(база v4.0; live Waydroid v5 отложен до перезагрузки ядра хоста)* |
-| Память (база v4.0 Waydroid) | **Java Heap 6.7 МБ** · Автонастройка от 2 ГБ ОЗУ *(база v4.0)* |
+| Фреймтайм (`dumpsys gfxinfo`, 509 кадров) | **50th: 5 мс** (GPU 3 мс) · **90th: 10 мс** (GPU 5 мс) · **95th: 17 мс** (GPU 7 мс) · Jank **1.96%** (`10 / 509`) |
+| Память (`dumpsys meminfo`, Waydroid v5) | **Dalvik Heap Alloc 5.0 МБ** (`5 088 КБ`) · Java Heap PSS `12.3 МБ` · Total PSS `97.6 МБ` (4 экрана с GPU `RenderEffect` блюром) |
+| Автотесты и стабильность | **37 / 37 JUnit4** (9 наборов) + `lintVitalRelease` PASS + `0` фатальных сбоев в `logcat` |
+| SHA-256 (`BlackLauncher-v5.0.0-release.apk`) | `0f756f09bb1bbb74e7463762bf2f8307f8acf0a828981aa2387fb65f4ed78da5` |
 
 ---
 

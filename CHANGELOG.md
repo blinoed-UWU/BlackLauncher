@@ -23,8 +23,9 @@
   - Новый [SECURITY.md](SECURITY.md), структурированные формы Issue (`bug_report.yml`, `feature_request.yml`) и шаблон PR с чеклистом приватности и 2 ГБ ОЗУ.
   - Обновлённый CI **Privacy & APK Size Gate** (проверка `aapt2 dump permissions`, контроль веса APK и сводка в GitHub Step Summary).
   - Флагманский веб-сайт (`docs/`) с **интерактивным Live Phone Atelier** (переключение OLED/Glass, палитр, Фокуса, Cover-папок, Wave-алфавита и Power Omnibox в браузере), таблицей сравнения и обновлённой Web ИИ-Студией.
-- **Верификация релиза v5.0.0:**
-  - Подписанный Release APK (`BlackLauncher-v5.0.0-release.apk`): **1021.0 КБ** (`0.997 МБ`, `1 045 501` байт), `SHA-256`: `986f1a08afb06c56f8592515bf331145a62f576fefe0882eabc816b45c018e77`.
+- **Верификация релиза v5.0.0 (Live Waydroid E2E, 1080×2400):**
+  - Подписанный Release APK (`BlackLauncher-v5.0.0-release.apk`): **1021.0 КБ** (`0.997 МБ`, `1 045 513` байт), `SHA-256`: `0f756f09bb1bbb74e7463762bf2f8307f8acf0a828981aa2387fb65f4ed78da5`.
+  - Фреймтайм (`dumpsys gfxinfo`, 509 кадров): **50th 5 мс** (GPU 3 мс), **90th 10 мс** (GPU 5 мс), **95th 17 мс** (GPU 7 мс), Janky `1.96%` (`10 / 509`); память (`dumpsys meminfo`): Dalvik Heap Alloc **5.0 МБ** (`Java Heap PSS 12.3 МБ`, `0` сокетов, `0` WebView); `0` фатальных сбоев в `logcat`.
   - **37 / 37** юнит-тестов JUnit4 (9 наборов), `lintVitalRelease`, `aapt2 dump permissions` (0 `INTERNET`, 0 `CAMERA`) и `apksigner verify` (v2) — все проверки пройдены.
 
 ## v4.0.0 — Neural & Atelier Edition (2026-12-16)

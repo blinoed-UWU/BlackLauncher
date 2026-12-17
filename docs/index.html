@@ -68,10 +68,10 @@
 
           <div class="checksum-box">
             <div class="checksum-head">
-              <span id="shaLabel">SHA-256 подписанного Release APK (v5.0.0 · 1 045 501 байт)</span>
+              <span id="shaLabel">SHA-256 подписанного Release APK (v5.0.0 · 1 045 513 байт)</span>
               <button type="button" class="inline-copy" id="copyShaBtn">Скопировать SHA-256</button>
             </div>
-            <code id="apkSha256">986f1a08afb06c56f8592515bf331145a62f576fefe0882eabc816b45c018e77</code>
+            <code id="apkSha256">0f756f09bb1bbb74e7463762bf2f8307f8acf0a828981aa2387fb65f4ed78da5</code>
           </div>
 
           <dl class="hero-metrics" aria-label="Ключевые характеристики">
@@ -84,12 +84,12 @@
               <dd>1021 КБ (0.997 МБ)</dd>
             </div>
             <div>
-              <dt>Автотесты (JUnit4)</dt>
-              <dd id="metricFrameTime">37 / 37 (9 наборов)</dd>
+              <dt>Медиана кадра (v5)</dt>
+              <dd id="metricFrameTime">5 мс (GPU 3 мс)</dd>
             </div>
             <div>
-              <dt>База Waydroid (v4.0)</dt>
-              <dd id="metricMemoryTests">5 мс медиана · 6.7 МБ</dd>
+              <dt>Dalvik Heap · Тесты</dt>
+              <dd id="metricMemoryTests">5.0 МБ · 37/37 JUnit</dd>
             </div>
           </dl>
         </div>
@@ -99,53 +99,53 @@
             <div class="phone-screen-wrap">
               <img
                 id="stageImage"
-                src="assets/screenshots/03-home-ai-widget.png"
-                alt="Скриншот Black Launcher из Waydroid: Фокус-экран с живым ИИ-виджетом и стеклом Liquid Glass"
+                src="assets/screenshots/home_focus.png"
+                alt="Скриншот Black Launcher v5.0.0 из Waydroid: Фокус-экран с 4-карточным стеком виджетов и телеметрией"
                 width="1080"
                 height="2400"
               >
             </div>
           </div>
           <div class="stage-caption">
-            <strong id="stageTitle">Фокус-экран с ИИ-виджетом</strong>
-            <p id="stageDesc">Интерактивный виджет Помодоро и избранные приложения в режиме Liquid Frosted Glass (базовые снимки Waydroid v4.0; live-прогон v5 ожидает обновления ядра хоста).</p>
+            <strong id="stageTitle">Фокус-экран и Focus Widget Stack</strong>
+            <p id="stageDesc">4-карточная свайп-колода (Glance &amp; Telemetry, ИИ-виджет Помодоро, Быстрый блокнот, Плеер), избранные пилюли и поиск Power Omnibox.</p>
           </div>
-          <div class="stage-tabs" role="tablist" aria-label="Скриншоты Black Launcher из Waydroid">
+          <div class="stage-tabs" role="tablist" aria-label="Скриншоты Black Launcher v5.0.0 из Waydroid">
             <button type="button" class="stage-tab is-active" role="tab" aria-selected="true"
-              data-src="assets/screenshots/03-home-ai-widget.png"
-              data-title="Фокус-экран с ИИ-виджетом"
-              data-desc="Интерактивный виджет Помодоро и избранные приложения в режиме Liquid Frosted Glass.">
-              Фокус
+              data-src="assets/screenshots/home_focus.png"
+              data-title="Фокус-экран и Focus Widget Stack"
+              data-desc="4-карточная свайп-колода (Glance &amp; Telemetry, ИИ-виджет Помодоро, Быстрый блокнот, Плеер), избранные пилюли и поиск Power Omnibox.">
+              Фокус v5
             </button>
             <button type="button" class="stage-tab" role="tab" aria-selected="false"
-              data-src="assets/screenshots/01-home-void.png"
-              data-title="Pure Void OLED (#000000)"
-              data-desc="Часы Void Lockscreen, Stealth-капсула (ОЗУ, фонарик без камеры, сеть, Дзен), заметка и 5-слотовый Док.">
-              Сетка / OLED
+              data-src="assets/screenshots/app_drawer.png"
+              data-title="App Drawer: волновой алфавит и #теги"
+              data-desc="Косинусная волна линейки букв с OLED-лупой «F», чипы фильтрации #все / #работа / #финансы и Power Omnibox с GPU-блюром.">
+              Wave &amp; #Теги
             </button>
             <button type="button" class="stage-tab" role="tab" aria-selected="false"
-              data-src="assets/screenshots/05-liquid-drawer.png"
-              data-title="App Drawer с аппаратным GPU-блюром"
-              data-desc="Стеклянное меню приложений на Android 12+ с RenderEffect, категориями, калькулятором и командами поиска.">
-              Меню
+              data-src="assets/screenshots/home_grid.png"
+              data-title="Классическая сетка и Cover-папка"
+              data-desc="Папка с мини-бейджем 2×2 в режиме Cover (одиночный тап запускает главное приложение, свайп вверх раскрывает папку) и стеклянный Док.">
+              Cover-сетка
             </button>
             <button type="button" class="stage-tab" role="tab" aria-selected="false"
-              data-src="assets/screenshots/04-control-center.png"
-              data-title="Панель управления по свайпу вниз"
-              data-desc="Быстрые плитки 2×4, живые ползунки громкости и яркости, телеметрия ОЗУ/заряда и вход в ИИ-Студию.">
+              data-src="assets/screenshots/control_center.png"
+              data-title="Панель управления свайпом вниз"
+              data-desc="Быстрые плитки 2×4, ползунки громкости и яркости, телеметрия ОЗУ/заряда и вход в ИИ-Студию поверх аппаратного GPU-блюра.">
               Панель
             </button>
             <button type="button" class="stage-tab" role="tab" aria-selected="false"
-              data-src="assets/screenshots/02-neural-studio.png"
-              data-title="Встроенная ИИ-Студия функций"
-              data-desc="Офлайн-генератор по тексту, промпт-мост для ChatGPT/Gemini/Claude и безопасный импорт JSON без доступа к сети.">
+              data-src="assets/screenshots/neural_studio.png"
+              data-title="Встроенная офлайн ИИ-Студия"
+              data-desc="Генерация виджетов, команд и тем по текстовому описанию без интернета (0 Internet), промпт-мост и импорт JSON в песочнице.">
               ИИ-Студия
             </button>
             <button type="button" class="stage-tab" role="tab" aria-selected="false"
-              data-src="assets/screenshots/06-atelier-overview.png"
-              data-title="Обзор столов и настройки Ателье"
-              data-desc="Управление страницами, замок раскладки, материалы поверхностей и тонкая геометрия сетки.">
-              Ателье
+              data-src="assets/screenshots/settings.png"
+              data-title="Настройки v5 и Auto-Tune"
+              data-desc="Умная автонастройка под ОЗУ и частоту экрана, переключатели тактильных пружин, GPU-каскадов, волнового алфавита и акцента из обоев.">
+              Настройки v5
             </button>
           </div>
         </div>
@@ -762,31 +762,31 @@ sha256sum BlackLauncher-v5.0.0-release.apk</code></pre>
               </tr>
               <tr>
                 <th scope="row">Размер Release APK</th>
-                <td id="specApkSize"><strong>1021.0 КБ</strong> (0.997 МБ · 1 045 501 байт · R8 minify + shrinkResources + подпись v2)</td>
+                <td id="specApkSize"><strong>1021.0 КБ</strong> (0.997 МБ · 1 045 513 байт · R8 minify + shrinkResources + подпись v2)</td>
               </tr>
               <tr>
                 <th scope="row">SHA-256 (v5.0.0)</th>
-                <td><code>986f1a08afb06c56f8592515bf331145a62f576fefe0882eabc816b45c018e77</code></td>
+                <td><code>0f756f09bb1bbb74e7463762bf2f8307f8acf0a828981aa2387fb65f4ed78da5</code></td>
               </tr>
               <tr>
                 <th scope="row">Сетевой доступ</th>
-                <td>Отсутствует (<code>0</code> разрешений <code>INTERNET</code> — подтверждено <code>aapt2</code> и CI)</td>
+                <td>Отсутствует (<code>0</code> разрешений <code>INTERNET</code>, <code>0</code> сокетов, <code>0</code> WebView)</td>
               </tr>
               <tr>
                 <th scope="row">Камера и хранилище</th>
                 <td>Не требуются (фонарик через <code>setTorchMode</code>, цвета обоев через <code>WallpaperColors</code>)</td>
               </tr>
               <tr>
-                <th scope="row">Автотесты и Lint</th>
-                <td id="specTests"><strong>37 / 37 JUnit4</strong> (9 наборов, 0 ошибок) + <code>lintVitalRelease</code> + <code>apksigner verify</code> PASS</td>
+                <th scope="row">Автотесты и стабильность</th>
+                <td id="specTests"><strong>37 / 37 JUnit4</strong> (9 наборов) + <code>lintVitalRelease</code> + Waydroid E2E (<code>0</code> фатальных сбоев)</td>
               </tr>
               <tr>
-                <th scope="row">Фреймтайм (база v4.0 Waydroid)</th>
-                <td id="specGfxInfo">50-й перц. 5 мс (GPU 2 мс) · 90-й перц. 10 мс · 95-й перц. 16 мс <em>(базовый замер v4.0; live Waydroid v5 отложен до перезагрузки ядра хоста)</em></td>
+                <th scope="row">Фреймтайм (Waydroid v5.0.0)</th>
+                <td id="specGfxInfo"><strong>50-й перц. 5 мс</strong> (GPU 3 мс) · 90-й перц. 10 мс (GPU 5 мс) · 95-й перц. 17 мс · Jank 1.96% (10 / 509 кадров)</td>
               </tr>
               <tr>
-                <th scope="row">Память (база v4.0 Waydroid)</th>
-                <td id="specMemInfo">Java Heap 6.7 МБ · Автонастройка от 2 ГБ ОЗУ <em>(базовый замер v4.0)</em></td>
+                <th scope="row">Память (Waydroid v5.0.0)</th>
+                <td id="specMemInfo">Dalvik Heap Alloc <strong>5.0 МБ</strong> (Java Heap PSS 12.3 МБ · Total PSS 97.6 МБ с аппаратным GPU-блюром на 4 экранах)</td>
               </tr>
               <tr>
                 <th scope="row">Лицензия и код</th>
