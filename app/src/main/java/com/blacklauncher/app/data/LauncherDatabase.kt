@@ -8,6 +8,7 @@ import com.blacklauncher.app.model.ComponentKey
 import com.blacklauncher.app.model.HomeItem
 import com.blacklauncher.app.neural.ExtensionKind
 import com.blacklauncher.app.neural.NeuralExtension
+import java.util.Locale
 
 class LauncherDatabase(context: Context) :
     SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
@@ -33,7 +34,8 @@ class LauncherDatabase(context: Context) :
                 title TEXT,
                 app_widget_id INTEGER NOT NULL DEFAULT -1,
                 widget_provider TEXT,
-                shortcut_id TEXT
+                shortcut_id TEXT,
+                is_cover INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
@@ -62,6 +64,35 @@ class LauncherDatabase(context: Context) :
         )
         db.execSQL("CREATE INDEX idx_home_items_page ON home_items(page, is_dock)")
         createNeuralExtensionsTable(db)
+        createAppTagsTable(db)
+    }
+
+    private fun createAppTagsTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS app_tags (
+                package_name TEXT NOT NULL,
+                class_name TEXT NOT NULL,
+                tag TEXT NOT NULL,
+                PRIMARY KEY (package_name, class_name, tag)
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_app_tags_tag ON app_tags(tag)")
+    }
+
+    private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean {
+        return runCatching {
+            db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+                val nameIdx = c.getColumnIndex("name")
+                while (c.moveToNext()) {
+                    if (nameIdx >= 0 && c.getString(nameIdx).equals(column, ignoreCase = true)) {
+                        return@use true
+                    }
+                }
+                false
+            }
+        }.getOrDefault(false)
     }
 
     private fun createNeuralExtensionsTable(db: SQLiteDatabase) {
@@ -85,10 +116,20 @@ class LauncherDatabase(context: Context) :
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
-            runCatching { db.execSQL("ALTER TABLE home_items ADD COLUMN shortcut_id TEXT") }
+            if (!hasColumn(db, "home_items", "shortcut_id")) {
+                runCatching { db.execSQL("ALTER TABLE home_items ADD COLUMN shortcut_id TEXT") }
+            }
         }
         if (oldVersion < 3) {
             runCatching { createNeuralExtensionsTable(db) }
+        }
+        if (oldVersion < 4) {
+            if (!hasColumn(db, "home_items", "is_cover")) {
+                runCatching {
+                    db.execSQL("ALTER TABLE home_items ADD COLUMN is_cover INTEGER NOT NULL DEFAULT 0")
+                }
+            }
+            runCatching { createAppTagsTable(db) }
         }
     }
 
@@ -143,7 +184,7 @@ class LauncherDatabase(context: Context) :
         readableDatabase.rawQuery(
             """
             SELECT id, item_type, page, cell_x, cell_y, span_x, span_y,
-                   is_dock, is_focus_slot, component_key, title, app_widget_id, widget_provider, shortcut_id
+                   is_dock, is_focus_slot, component_key, title, app_widget_id, widget_provider, shortcut_id, is_cover
             FROM home_items
             ORDER BY is_dock DESC, page ASC, cell_y ASC, cell_x ASC
             """.trimIndent(),
@@ -164,6 +205,7 @@ class LauncherDatabase(context: Context) :
                 val widgetId = c.getInt(11)
                 val provider = c.getString(12)
                 val shortcutId = c.getString(13)
+                val isCover = c.getInt(14) != 0
 
                 when (type) {
                     "APP" -> {
@@ -196,7 +238,8 @@ class LauncherDatabase(context: Context) :
                                 cellY = cellY,
                                 isDock = isDock,
                                 title = title?.takeIf { it.isNotBlank() } ?: "Папка",
-                                members = members
+                                members = members,
+                                isCoverFolder = isCover
                             )
                         )
                     }
@@ -263,6 +306,104 @@ class LauncherDatabase(context: Context) :
         db.delete("home_items", "id = ?", arrayOf(id.toString()))
     }
 
+    fun setFolderCoverMode(folderId: Long, isCover: Boolean) {
+        val cv = ContentValues().apply {
+            put("is_cover", if (isCover) 1 else 0)
+        }
+        writableDatabase.update(
+            "home_items",
+            cv,
+            "id = ? AND item_type = 'FOLDER'",
+            arrayOf(folderId.toString())
+        )
+    }
+
+    fun loadAllTags(): Map<String, Set<String>> {
+        val map = LinkedHashMap<String, LinkedHashSet<String>>()
+        readableDatabase.rawQuery(
+            "SELECT package_name, class_name, tag FROM app_tags ORDER BY package_name ASC, class_name ASC, tag ASC",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                val pkg = c.getString(0) ?: continue
+                val cls = c.getString(1) ?: continue
+                val tag = c.getString(2) ?: continue
+                map.getOrPut("$pkg/$cls") { LinkedHashSet() }.add(tag)
+            }
+        }
+        return map
+    }
+
+    fun getAllUniqueTags(): List<String> {
+        val tags = ArrayList<String>()
+        readableDatabase.rawQuery(
+            "SELECT DISTINCT tag FROM app_tags ORDER BY tag ASC",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                c.getString(0)?.takeIf { it.isNotEmpty() }?.let { tags.add(it) }
+            }
+        }
+        return tags
+    }
+
+    fun getTagsForApp(packageName: String, className: String): Set<String> {
+        val tags = LinkedHashSet<String>()
+        readableDatabase.rawQuery(
+            "SELECT tag FROM app_tags WHERE package_name = ? AND class_name = ? ORDER BY tag ASC",
+            arrayOf(packageName, className)
+        ).use { c ->
+            while (c.moveToNext()) {
+                c.getString(0)?.takeIf { it.isNotEmpty() }?.let { tags.add(it) }
+            }
+        }
+        return tags
+    }
+
+    fun addTag(packageName: String, className: String, rawTag: String): Boolean {
+        val norm = normalizeTag(rawTag) ?: return false
+        val cv = ContentValues().apply {
+            put("package_name", packageName)
+            put("class_name", className)
+            put("tag", norm)
+        }
+        writableDatabase.insertWithOnConflict("app_tags", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
+        return true
+    }
+
+    fun removeTag(packageName: String, className: String, rawTag: String) {
+        val norm = normalizeTag(rawTag) ?: return
+        writableDatabase.delete(
+            "app_tags",
+            "package_name = ? AND class_name = ? AND tag = ?",
+            arrayOf(packageName, className, norm)
+        )
+    }
+
+    fun setTagsForApp(packageName: String, className: String, rawTags: Collection<String>) {
+        val normalized = rawTags.mapNotNull { normalizeTag(it) }.distinct().sorted()
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete(
+                "app_tags",
+                "package_name = ? AND class_name = ?",
+                arrayOf(packageName, className)
+            )
+            for (tag in normalized) {
+                val cv = ContentValues().apply {
+                    put("package_name", packageName)
+                    put("class_name", className)
+                    put("tag", tag)
+                }
+                db.insertWithOnConflict("app_tags", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun loadAllNeuralExtensions(): List<NeuralExtension> {
         val list = ArrayList<NeuralExtension>()
         readableDatabase.rawQuery(
@@ -319,7 +460,9 @@ class LauncherDatabase(context: Context) :
     fun replaceAllFromBackup(
         overrides: List<AppOverrideRecord>,
         items: List<HomeItem>,
-        neuralExtensions: List<NeuralExtension> = emptyList()
+        neuralExtensions: List<NeuralExtension> = emptyList(),
+        appTags: Map<String, Set<String>> = emptyMap(),
+        replaceAppTags: Boolean = appTags.isNotEmpty()
     ) {
         val db = writableDatabase
         db.beginTransaction()
@@ -329,6 +472,9 @@ class LauncherDatabase(context: Context) :
             db.delete("app_overrides", null, null)
             if (neuralExtensions.isNotEmpty()) {
                 db.delete("neural_extensions", null, null)
+            }
+            if (replaceAppTags) {
+                db.delete("app_tags", null, null)
             }
 
             for (o in overrides) {
@@ -367,6 +513,21 @@ class LauncherDatabase(context: Context) :
                 db.insertWithOnConflict("neural_extensions", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
             }
 
+            if (replaceAppTags) {
+                for ((rawKey, tags) in appTags) {
+                    val parsed = ComponentKey.parse(rawKey) ?: continue
+                    for (rawTag in tags) {
+                        val norm = normalizeTag(rawTag) ?: continue
+                        val cv = ContentValues().apply {
+                            put("package_name", parsed.packageName)
+                            put("class_name", parsed.className)
+                            put("tag", norm)
+                        }
+                        db.insertWithOnConflict("app_tags", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
+                    }
+                }
+            }
+
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -389,6 +550,7 @@ class LauncherDatabase(context: Context) :
                 put("app_widget_id", -1)
                 putNull("widget_provider")
                 putNull("shortcut_id")
+                put("is_cover", 0)
             }
             is HomeItem.PinnedShortcut -> {
                 put("item_type", "SHORTCUT")
@@ -404,6 +566,7 @@ class LauncherDatabase(context: Context) :
                 put("app_widget_id", -1)
                 putNull("widget_provider")
                 put("shortcut_id", item.shortcutId)
+                put("is_cover", 0)
             }
             is HomeItem.Folder -> {
                 put("item_type", "FOLDER")
@@ -419,6 +582,7 @@ class LauncherDatabase(context: Context) :
                 put("app_widget_id", -1)
                 putNull("widget_provider")
                 putNull("shortcut_id")
+                put("is_cover", if (item.isCoverFolder) 1 else 0)
             }
             is HomeItem.Widget -> {
                 put("item_type", "WIDGET")
@@ -434,6 +598,7 @@ class LauncherDatabase(context: Context) :
                 put("app_widget_id", item.appWidgetId)
                 put("widget_provider", item.provider)
                 putNull("shortcut_id")
+                put("is_cover", 0)
             }
             is HomeItem.NeuralWidget -> {
                 put("item_type", "NEURAL_WIDGET")
@@ -449,6 +614,7 @@ class LauncherDatabase(context: Context) :
                 put("app_widget_id", -1)
                 putNull("widget_provider")
                 putNull("shortcut_id")
+                put("is_cover", 0)
             }
         }
     }
@@ -467,6 +633,17 @@ class LauncherDatabase(context: Context) :
 
     companion object {
         private const val DB_NAME = "black_launcher.db"
-        private const val DB_VERSION = 3
+        private const val DB_VERSION = 4
+        const val MAX_TAG_LENGTH = 20
+
+        fun normalizeTag(raw: String): String? {
+            val cleaned = raw.trim()
+                .trimStart('#')
+                .trim()
+                .lowercase(Locale.ROOT)
+                .take(MAX_TAG_LENGTH)
+                .trim()
+            return cleaned.takeIf { it.isNotEmpty() }
+        }
     }
 }

@@ -33,21 +33,63 @@ jobs:
       - name: Build Debug & Release APKs
         run: ./gradlew assembleDebug assembleRelease --console=plain
 
-      - name: Verify Zero INTERNET & CAMERA Permissions
+      - name: Privacy & APK Size Gate
         run: |
+          set -euo pipefail
           AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)
-          APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          echo "Auditing $APK with $AAPT2"
-          PERMS=$("$AAPT2" dump permissions "$APK")
+          RELEASE_APK=$(find app/build/outputs/apk/release -name "*.apk" | sort | head -n 1)
+          DEBUG_APK=$(find app/build/outputs/apk/debug -name "*.apk" | sort | head -n 1)
+
+          if [ -z "$RELEASE_APK" ] || [ ! -f "$RELEASE_APK" ]; then
+            echo "ERROR: Release APK not found in app/build/outputs/apk/release"
+            exit 1
+          fi
+
+          echo "=== Auditing Release APK: $RELEASE_APK (tool: $AAPT2) ==="
+          PERMS=$("$AAPT2" dump permissions "$RELEASE_APK")
           echo "$PERMS"
+
           if echo "$PERMS" | grep -q "android.permission.INTERNET"; then
-            echo "ERROR: INTERNET permission detected!"
+            echo "ERROR: Forbidden permission android.permission.INTERNET detected!"
             exit 1
           fi
           if echo "$PERMS" | grep -q "android.permission.CAMERA"; then
-            echo "ERROR: CAMERA permission detected!"
+            echo "ERROR: Forbidden permission android.permission.CAMERA detected!"
             exit 1
           fi
+
+          RELEASE_BYTES=$(stat -c%s "$RELEASE_APK")
+          RELEASE_KB=$(awk "BEGIN {printf \"%.1f\", $RELEASE_BYTES / 1024}")
+          RELEASE_MB=$(awk "BEGIN {printf \"%.2f\", $RELEASE_BYTES / (1024 * 1024)}")
+          RELEASE_SHA=$(sha256sum "$RELEASE_APK" | awk '{print $1}')
+
+          echo "Release APK: $(basename "$RELEASE_APK")"
+          echo "Release APK Size: ${RELEASE_KB} KB (${RELEASE_MB} MB, ${RELEASE_BYTES} bytes)"
+          echo "Release APK SHA-256: ${RELEASE_SHA}"
+
+          if [ -n "$DEBUG_APK" ] && [ -f "$DEBUG_APK" ]; then
+            DEBUG_BYTES=$(stat -c%s "$DEBUG_APK")
+            DEBUG_KB=$(awk "BEGIN {printf \"%.1f\", $DEBUG_BYTES / 1024}")
+            echo "Debug APK Size: ${DEBUG_KB} KB (${DEBUG_BYTES} bytes)"
+          fi
+
+          MAX_BYTES=2097152
+          if [ "$RELEASE_BYTES" -gt "$MAX_BYTES" ]; then
+            echo "ERROR: Release APK exceeds 2 MB hard guardrail (${RELEASE_BYTES} > ${MAX_BYTES} bytes)!"
+            exit 1
+          fi
+
+          {
+            echo "## Black Launcher — Privacy & APK Size Gate"
+            echo ""
+            echo "| Check | Result |"
+            echo "|---|---|"
+            echo "| \`android.permission.INTERNET\` | **ABSENT (PASS)** |"
+            echo "| \`android.permission.CAMERA\` | **ABSENT (PASS)** |"
+            echo "| Release APK | \`$(basename "$RELEASE_APK")\` |"
+            echo "| Release APK Size | **${RELEASE_KB} KB** (${RELEASE_MB} MB · ${RELEASE_BYTES} bytes) |"
+            echo "| SHA-256 | \`${RELEASE_SHA}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4

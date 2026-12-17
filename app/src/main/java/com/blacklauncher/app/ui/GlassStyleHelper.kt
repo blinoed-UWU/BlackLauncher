@@ -3,7 +3,13 @@ package com.blacklauncher.app.ui
 import android.app.WallpaperManager
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
@@ -18,8 +24,9 @@ import com.blacklauncher.app.model.LauncherPrefs
 import com.blacklauncher.app.model.SurfaceMaterial
 
 /**
- * VoidLauncher-inspired OLED & Glass Materiality Engine with v4 Atelier granular controls:
+ * VoidLauncher-inspired OLED & Glass Materiality Engine with v5 Specular Top-Rim Sheen:
  * - Honors customAccentHex (resolvedAccentColor), dockRadiusDp, dockOpacityPercent, cardStrokeAlphaPercent
+ * - Delicate 1dp top-edge specular sheen gradient on SMOKED_GLASS and LIQUID_FROSTED_GLASS (pure Canvas, 0 shader jank)
  * - Hardware Android 12+ RenderEffect blur automatically bypassed in ULTRA_LIGHT profile
  */
 object GlassStyleHelper {
@@ -43,7 +50,7 @@ object GlassStyleHelper {
         val strokeFactor = prefs.cardStrokeAlphaPercent.coerceIn(0, 100)
         val strokeW = if (strokeFactor == 0 && !accentStroke) 0 else UiKit.dp(context, 1f)
 
-        val content: GradientDrawable = when (prefs.surfaceMaterial) {
+        val baseDrawable: GradientDrawable = when (prefs.surfaceMaterial) {
             SurfaceMaterial.PURE_VOID_OLED -> GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = radiusPx
@@ -84,6 +91,14 @@ object GlassStyleHelper {
             }
         }
 
+        val content: Drawable = wrapWithSpecularRimIfGlass(
+            context = context,
+            base = baseDrawable,
+            material = prefs.surfaceMaterial,
+            radiusPx = radiusPx,
+            strokeFactor = strokeFactor
+        )
+
         if (!ripple) return content
         val mask = UiKit.roundedBg(Color.WHITE, radiusPx)
         return RippleDrawable(ColorStateList.valueOf(Color.argb(52, 255, 255, 255)), content, mask)
@@ -107,7 +122,7 @@ object GlassStyleHelper {
         }
         val borderColor = if (highlighted) rawBorder else scaleAlpha(rawBorder, strokeFactor)
 
-        return when (prefs.surfaceMaterial) {
+        val base: Drawable = when (prefs.surfaceMaterial) {
             SurfaceMaterial.PURE_VOID_OLED -> UiKit.roundedBg(
                 Color.argb((245 * opacityF).toInt().coerceIn(80, 255), 12, 12, 16),
                 radiusPx,
@@ -132,6 +147,32 @@ object GlassStyleHelper {
                 if (strokeW > 0) setStroke(strokeW, borderColor)
             }
         }
+
+        return wrapWithSpecularRimIfGlass(
+            context = context,
+            base = base,
+            material = prefs.surfaceMaterial,
+            radiusPx = radiusPx,
+            strokeFactor = if (highlighted) maxOf(strokeFactor, 75) else strokeFactor
+        )
+    }
+
+    private fun wrapWithSpecularRimIfGlass(
+        context: Context,
+        base: Drawable,
+        material: SurfaceMaterial,
+        radiusPx: Float,
+        strokeFactor: Int
+    ): Drawable {
+        val rawPeak = when (material) {
+            SurfaceMaterial.PURE_VOID_OLED -> 0
+            SurfaceMaterial.SMOKED_GLASS -> 74
+            SurfaceMaterial.LIQUID_FROSTED_GLASS -> 124
+        }
+        val scaledPeak = ((rawPeak * strokeFactor.coerceIn(0, 100)) / 100).coerceIn(0, 255)
+        if (scaledPeak < 10) return base
+        val rimHeightPx = UiKit.dp(context, 1f).coerceAtLeast(1).toFloat()
+        return SpecularTopRimDrawable(base, radiusPx, scaledPeak, rimHeightPx)
     }
 
     fun drawerBackdropColor(prefs: LauncherPrefs): Int = when (prefs.surfaceMaterial) {
@@ -159,6 +200,83 @@ object GlassStyleHelper {
         targetView.setRenderEffect(
             RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
         )
+    }
+
+    /**
+     * Pure Canvas 1dp top-edge specular sheen gradient layered cleanly over glass drawables.
+     * Pre-builds the LinearGradient strictly inside onBoundsChange -> 0 allocations in draw().
+     */
+    private class SpecularTopRimDrawable(
+        private val base: Drawable,
+        private val radiusPx: Float,
+        private val peakAlpha: Int,
+        private val rimThicknessPx: Float
+    ) : Drawable() {
+
+        private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = rimThicknessPx
+            strokeCap = Paint.Cap.ROUND
+        }
+
+        private var lineStartX = 0f
+        private var lineEndX = 0f
+        private var lineY = 0f
+        private var hasLine = false
+
+        override fun onBoundsChange(bounds: Rect) {
+            super.onBoundsChange(bounds)
+            base.bounds = bounds
+            val w = bounds.width().toFloat()
+            val h = bounds.height().toFloat()
+            if (w <= 4f || h <= 4f) {
+                hasLine = false
+                return
+            }
+            val inset = (radiusPx * 0.62f).coerceAtMost(w * 0.28f)
+            lineStartX = bounds.left + inset
+            lineEndX = bounds.right - inset
+            lineY = bounds.top + rimThicknessPx * 0.9f
+            hasLine = lineEndX > lineStartX + 2f
+            if (hasLine) {
+                val midAlpha = (peakAlpha * 0.68f).toInt().coerceIn(0, 255)
+                rimPaint.shader = LinearGradient(
+                    lineStartX,
+                    lineY,
+                    lineEndX,
+                    lineY,
+                    intArrayOf(
+                        Color.TRANSPARENT,
+                        Color.argb(midAlpha, 255, 255, 255),
+                        Color.argb(peakAlpha, 255, 255, 255),
+                        Color.argb(midAlpha, 255, 255, 255),
+                        Color.TRANSPARENT
+                    ),
+                    floatArrayOf(0f, 0.22f, 0.5f, 0.78f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+        }
+
+        override fun draw(canvas: Canvas) {
+            base.draw(canvas)
+            if (hasLine) {
+                canvas.drawLine(lineStartX, lineY, lineEndX, lineY, rimPaint)
+            }
+        }
+
+        override fun setAlpha(alpha: Int) {
+            base.alpha = alpha
+            rimPaint.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {
+            base.colorFilter = colorFilter
+            rimPaint.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
 }
 

@@ -23,6 +23,9 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import com.blacklauncher.app.R
+import com.blacklauncher.app.autotune.PerfProfile
+import com.blacklauncher.app.autotune.PerformanceAutoTuner
+import com.blacklauncher.app.autotune.TuningConfig
 import com.blacklauncher.app.icons.IconCache
 import com.blacklauncher.app.model.AppEntry
 import com.blacklauncher.app.model.ClockStyle
@@ -31,6 +34,7 @@ import com.blacklauncher.app.model.HomeItem
 import com.blacklauncher.app.model.LauncherPrefs
 import com.blacklauncher.app.neural.ExtensionKind
 import com.blacklauncher.app.neural.NeuralExtension
+import com.blacklauncher.app.services.BlackNotificationListener
 import com.blacklauncher.app.services.MediaSnapshot
 import com.blacklauncher.app.widgets.AppWidgetController
 import java.text.SimpleDateFormat
@@ -50,6 +54,8 @@ class FocusPageView(
     var onOpenSettings: (() -> Unit)? = null
     var onOpenFavoritesSetup: (() -> Unit)? = null
     var onOpenQuickNote: (() -> Unit)? = null
+    var onOpenNeuralStudio: (() -> Unit)? = null
+    var onPickWidget: (() -> Unit)? = null
     var onBoostRam: (() -> Unit)? = null
     var onToggleTorch: (() -> Unit)? = null
     var onOpenWifiPanel: (() -> Unit)? = null
@@ -88,6 +94,7 @@ class FocusPageView(
 
     private val headerBox: FrameLayout
     private val stealthCapsule: StealthCapsuleView
+    private val widgetStackView: FocusWidgetStackView
     private val mediaBar: MediaBarView
     private val neuralContainer: LinearLayout
     private val widgetContainer: FrameLayout
@@ -107,9 +114,12 @@ class FocusPageView(
     private var lastClockMaterial: com.blacklauncher.app.model.SurfaceMaterial? = null
 
     private var batteryPercent: Int = -1
+    private var isCharging: Boolean = false
     private var receiverRegistered = false
+    private var hasPlayedEntrance = false
     private var lastAccentColor: Int = UiKit.COLOR_ACCENT
     private var lastPrefs: LauncherPrefs = LauncherPrefs()
+    private var lastTuning: TuningConfig = PerformanceAutoTuner.configFor(PerfProfile.BALANCED)
 
     private val batteryAndTimeReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -117,6 +127,9 @@ class FocusPageView(
                 Intent.ACTION_BATTERY_CHANGED -> {
                     val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
                     val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+                    val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                    isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                        status == BatteryManager.BATTERY_STATUS_FULL
                     if (level >= 0 && scale > 0) {
                         batteryPercent = (level * 100) / scale
                         updateDateAndBattery()
@@ -165,7 +178,26 @@ class FocusPageView(
         }
         leftColumn.addView(stealthCapsule)
 
-        // Passive OLED Media Now-Playing Bar (hidden when idle)
+        // Niagara / Smart Launcher Swipeable Focus Widget Stack (v5 flagship deck)
+        widgetStackView = FocusWidgetStackView(context).apply {
+            visibility = View.GONE
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = UiKit.dp(context, 10f)
+            }
+            onEditNote = { this@FocusPageView.onOpenQuickNote?.invoke() }
+            onOpenNeuralStudio = { this@FocusPageView.onOpenNeuralStudio?.invoke() }
+            onPickWidget = { this@FocusPageView.onPickWidget?.invoke() }
+            onBoostRam = { this@FocusPageView.onBoostRam?.invoke() }
+            onRebindWidget = { w -> this@FocusPageView.onRebindWidget?.invoke(w) }
+            onWidgetLongPress = { w -> this@FocusPageView.onWidgetLongPress?.invoke(w) }
+            onMediaOpenPlayer = { this@FocusPageView.onMediaOpenPlayer?.invoke() }
+            onMediaPrev = { this@FocusPageView.onMediaPrev?.invoke() }
+            onMediaToggle = { this@FocusPageView.onMediaToggle?.invoke() }
+            onMediaNext = { this@FocusPageView.onMediaNext?.invoke() }
+        }
+        leftColumn.addView(widgetStackView)
+
+        // Passive OLED Media Now-Playing Bar (hidden when idle or when Widget Stack active)
         mediaBar = MediaBarView(context).apply {
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
                 bottomMargin = UiKit.dp(context, 10f)
@@ -228,6 +260,7 @@ class FocusPageView(
             val pv = UiKit.dp(context, 10f)
             setPadding(ph, pv, ph, pv)
             setOnClickListener { onOpenQuickNote?.invoke() }
+            TactileSpringHelper.attachPressSpring(this) { isSpringActive() }
         }
         quickNoteText = TextView(context).apply {
             text = "Быстрая заметка — нажми, чтобы записать…"
@@ -258,6 +291,7 @@ class FocusPageView(
             }
             setPadding(UiKit.dp(context, 14f), 0, UiKit.dp(context, 8f), 0)
             setOnClickListener { onOpenSearch?.invoke() }
+            TactileSpringHelper.attachPressSpring(this) { isSpringActive() }
         }
         val searchIcon = ImageView(context).apply {
             setImageDrawable(ContextCompat.getDrawable(context, R.drawable.ic_search))
@@ -267,7 +301,7 @@ class FocusPageView(
             }
         }
         val searchHint = TextView(context).apply {
-            text = "Поиск, 3500-15%, 100 km to mi…"
+            text = context.getString(R.string.search_hint)
             textSize = 13f
             setTextColor(UiKit.COLOR_TEXT_SECONDARY)
             maxLines = 1
@@ -317,9 +351,11 @@ class FocusPageView(
         isTorchOn: Boolean,
         mediaSnapshot: MediaSnapshot?,
         neuralExtensions: List<NeuralExtension> = emptyList(),
-        neuralHost: NeuralWidgetCardView.ActionHost? = null
+        neuralHost: NeuralWidgetCardView.ActionHost? = null,
+        tuning: TuningConfig = PerformanceAutoTuner.configFor(PerfProfile.BALANCED)
     ) {
         lastPrefs = prefs
+        lastTuning = tuning
         val accent = prefs.resolvedAccentColor
         lastAccentColor = accent
 
@@ -333,26 +369,51 @@ class FocusPageView(
             stealthCapsule.refresh(accent, isTorchOn, prefs.zenModeActive, prefs)
         }
 
-        mediaBar.bind(mediaSnapshot, prefs.showMediaBar, accent)
-
-        quickNotePill.visibility = if (prefs.showQuickNote) View.VISIBLE else View.GONE
-        if (prefs.showQuickNote) {
-            val pinDrawable = ContextCompat.getDrawable(context, R.drawable.ic_pin)?.mutate()
-            if (pinDrawable != null) {
-                val ps = UiKit.dp(context, 14f)
-                pinDrawable.setBounds(0, 0, ps, ps)
-                DrawableCompat.setTint(
-                    pinDrawable,
-                    if (prefs.quickNoteText.isNotBlank()) accent else UiKit.COLOR_TEXT_MUTED
-                )
-                quickNoteText.setCompoundDrawablesRelative(pinDrawable, null, null, null)
-            }
-            val hasNote = prefs.quickNoteText.isNotBlank()
-            quickNoteText.text = if (hasNote) prefs.quickNoteText else "Быстрая заметка — нажми, чтобы записать…"
-            quickNoteText.setTextColor(if (hasNote) UiKit.COLOR_TEXT_PRIMARY else UiKit.COLOR_TEXT_MUTED)
-            quickNotePill.background = GlassStyleHelper.surfaceBackground(
-                context, prefs, radiusDp = 14f, accentStroke = hasNote, ripple = true
+        val effectiveNote = prefs.quickScratchpadNote.ifBlank { prefs.quickNoteText }
+        if (prefs.widgetStackEnabled) {
+            widgetStackView.visibility = View.VISIBLE
+            widgetStackView.bind(
+                prefs = prefs,
+                tuning = tuning,
+                noteText = effectiveNote,
+                focusWidget = focusWidget,
+                widgetController = widgetController,
+                neuralExtensions = neuralExtensions,
+                neuralHost = neuralHost,
+                mediaSnapshot = mediaSnapshot,
+                batteryPercent = batteryPercent,
+                isCharging = isCharging
             )
+            mediaBar.visibility = View.GONE
+            neuralContainer.visibility = View.GONE
+            widgetContainer.visibility = View.GONE
+            quickNotePill.visibility = View.GONE
+        } else {
+            widgetStackView.visibility = View.GONE
+            mediaBar.bind(mediaSnapshot, prefs.showMediaBar, accent)
+
+            quickNotePill.visibility = if (prefs.showQuickNote) View.VISIBLE else View.GONE
+            if (prefs.showQuickNote) {
+                val pinDrawable = ContextCompat.getDrawable(context, R.drawable.ic_pin)?.mutate()
+                if (pinDrawable != null) {
+                    val ps = UiKit.dp(context, 14f)
+                    pinDrawable.setBounds(0, 0, ps, ps)
+                    DrawableCompat.setTint(
+                        pinDrawable,
+                        if (effectiveNote.isNotBlank()) accent else UiKit.COLOR_TEXT_MUTED
+                    )
+                    quickNoteText.setCompoundDrawablesRelative(pinDrawable, null, null, null)
+                }
+                val hasNote = effectiveNote.isNotBlank()
+                quickNoteText.text = if (hasNote) effectiveNote else "Быстрая заметка — нажми, чтобы записать…"
+                quickNoteText.setTextColor(if (hasNote) UiKit.COLOR_TEXT_PRIMARY else UiKit.COLOR_TEXT_MUTED)
+                quickNotePill.background = GlassStyleHelper.surfaceBackground(
+                    context, prefs, radiusDp = 14f, accentStroke = hasNote, ripple = true
+                )
+            }
+
+            bindNeuralWidgets(prefs, neuralExtensions, neuralHost)
+            bindFocusWidget(focusWidget)
         }
 
         searchPill.visibility = if (prefs.showFocusSearch) View.VISIBLE else View.GONE
@@ -362,10 +423,11 @@ class FocusPageView(
             )
         }
 
-        bindNeuralWidgets(prefs, neuralExtensions, neuralHost)
-        bindFocusWidget(focusWidget)
         bindFavorites(prefs, favorites)
     }
+
+    private fun isSpringActive(): Boolean =
+        lastPrefs.springMicroPress && TactileSpringHelper.isMotionAllowed(context, lastTuning)
 
     private fun bindNeuralWidgets(
         prefs: LauncherPrefs,
@@ -700,11 +762,22 @@ class FocusPageView(
 
         val items = favorites.take(8)
         val showDots = prefs.effectiveShowDots
+        val liveSummaries = BlackNotificationListener.summaries.value
+        val animatedItems = ArrayList<View>(items.size)
+
         if (prefs.focusStyle == FocusStyle.LIST) {
             val rowCount = (items.size + 1) / 2
             val iconDp = (28f * (prefs.iconScalePercent / 100f)).coerceIn(24f, 34f)
             val iconPx = UiKit.dp(context, iconDp)
             for (r in 0 until rowCount) {
+                val leftApp = items.getOrNull(r * 2)
+                val rightApp = items.getOrNull(r * 2 + 1)
+                val rowHasInlinePreview = prefs.inlineFocusNotifications && showDots && (
+                    resolveInlinePreview(leftApp, liveSummaries) != null ||
+                        resolveInlinePreview(rightApp, liveSummaries) != null
+                    )
+                val pillHeightPx = UiKit.dp(context, if (rowHasInlinePreview) 58f else 48f)
+
                 val row = LinearLayout(context).apply {
                     orientation = HORIZONTAL
                     layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
@@ -715,13 +788,19 @@ class FocusPageView(
                     val idx = r * 2 + c
                     if (idx < items.size) {
                         val app = items[idx]
-                        val pill = buildFocusListPill(app, prefs, iconPx, showDots)
-                        pill.layoutParams = LayoutParams(0, UiKit.dp(context, 48f), 1f).apply {
+                        val inlinePreview = if (prefs.inlineFocusNotifications && showDots) {
+                            resolveInlinePreview(app, liveSummaries)
+                        } else {
+                            null
+                        }
+                        val pill = buildFocusListPill(app, prefs, iconPx, showDots, inlinePreview)
+                        pill.layoutParams = LayoutParams(0, pillHeightPx, 1f).apply {
                             if (c == 0) marginEnd = UiKit.dp(context, 8f)
                         }
+                        animatedItems.add(pill)
                         row.addView(pill)
                     } else {
-                        row.addView(View(context).apply { layoutParams = LayoutParams(0, UiKit.dp(context, 48f), 1f) })
+                        row.addView(View(context).apply { layoutParams = LayoutParams(0, pillHeightPx, 1f) })
                     }
                 }
                 favoritesContainer.addView(row)
@@ -770,9 +849,11 @@ class FocusPageView(
                             onTap = { v -> onLaunchApp?.invoke(app, v) },
                             onShowAnchoredPopup = { v -> anchoredPopup.showForApp(v, app) },
                             onDismissAnchoredPopup = { anchoredPopup.dismiss() },
-                            payloadProvider = { DragPayload.FromDrawer(app, loadedBmp) }
+                            payloadProvider = { DragPayload.FromDrawer(app, loadedBmp) },
+                            onSwipeRight = { v -> anchoredPopup.showForApp(v, app) }
                         )
                         tile.root.layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+                        animatedItems.add(tile.root)
                         row.addView(tile.root)
                     } else {
                         row.addView(View(context).apply { layoutParams = LayoutParams(0, 1, 1f) })
@@ -781,19 +862,44 @@ class FocusPageView(
                 favoritesContainer.addView(row)
             }
         }
+
+        if (!hasPlayedEntrance && animatedItems.isNotEmpty()) {
+            hasPlayedEntrance = true
+            val runStagger = prefs.staggeredEntrances && TactileSpringHelper.isMotionAllowed(context, lastTuning)
+            if (runStagger) {
+                TactileSpringHelper.playStaggeredEntrance(animatedItems, enabled = true)
+            }
+        }
+    }
+
+    private fun resolveInlinePreview(
+        app: AppEntry?,
+        liveSummaries: Map<String, com.blacklauncher.app.services.NotificationSummary>
+    ): String? {
+        if (app == null) return null
+        return app.notificationPreview?.takeIf { it.isNotBlank() }
+            ?: liveSummaries[app.key.packageName]?.previewLine
     }
 
     private fun buildFocusListPill(
         app: AppEntry,
         prefs: LauncherPrefs,
         iconPx: Int,
-        showDots: Boolean
+        showDots: Boolean,
+        inlinePreview: String?
     ): View {
+        val hasAlert = showDots && (app.badgeCount > 0 || !inlinePreview.isNullOrBlank())
         val pill = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(UiKit.dp(context, 11f), 0, UiKit.dp(context, 11f), 0)
-            background = GlassStyleHelper.surfaceBackground(context, prefs, radiusDp = 14f, ripple = true)
+            setPadding(UiKit.dp(context, 11f), UiKit.dp(context, 5f), UiKit.dp(context, 11f), UiKit.dp(context, 5f))
+            background = GlassStyleHelper.surfaceBackground(
+                context = context,
+                prefs = prefs,
+                radiusDp = 14f,
+                accentStroke = hasAlert,
+                ripple = true
+            )
         }
 
         val icon = ImageView(context).apply {
@@ -811,23 +917,58 @@ class FocusPageView(
             }
         }
 
+        val textCol = LinearLayout(context).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val titleRow = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val title = TextView(context).apply {
             text = app.displayLabel
             textSize = 13.5f
+            typeface = if (hasAlert || prefs.boldLabels) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             setTextColor(UiKit.COLOR_TEXT_PRIMARY)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
         }
+        titleRow.addView(title)
+
+        if (hasAlert && !inlinePreview.isNullOrBlank()) {
+            val dotSize = UiKit.dp(context, 5.5f)
+            titleRow.addView(View(context).apply {
+                layoutParams = LayoutParams(dotSize, dotSize).apply {
+                    marginStart = UiKit.dp(context, 5f)
+                }
+                background = UiKit.roundedBg(lastAccentColor, dotSize / 2f)
+            })
+        }
+        textCol.addView(titleRow)
+
+        if (!inlinePreview.isNullOrBlank()) {
+            textCol.addView(TextView(context).apply {
+                text = inlinePreview
+                textSize = 11f
+                setTextColor(UiKit.COLOR_TEXT_SECONDARY)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, UiKit.dp(context, 1.5f), 0, 0)
+            })
+        }
 
         pill.addView(icon)
-        pill.addView(title)
+        pill.addView(textCol)
 
-        if (showDots && app.badgeCount > 0) {
+        val liveCount = maxOf(app.badgeCount, BlackNotificationListener.summaries.value[app.key.packageName]?.count ?: 0)
+        if (showDots && liveCount > 0) {
             val badge = TextView(context).apply {
                 gravity = Gravity.CENTER
             }
-            UiKit.bindBadge(badge, app.badgeCount, prefs.numberedBadges, lastAccentColor)
+            UiKit.bindBadge(badge, liveCount, prefs.numberedBadges, lastAccentColor)
             val lp = LayoutParams(LayoutParams.WRAP_CONTENT, badge.minHeight).apply {
                 marginStart = UiKit.dp(context, 6f)
             }
@@ -840,7 +981,8 @@ class FocusPageView(
             onTap = { v -> onLaunchApp?.invoke(app, v) },
             onShowAnchoredPopup = { v -> anchoredPopup.showForApp(v, app) },
             onDismissAnchoredPopup = { anchoredPopup.dismiss() },
-            payloadProvider = { DragPayload.FromDrawer(app, loadedBmp) }
+            payloadProvider = { DragPayload.FromDrawer(app, loadedBmp) },
+            onSwipeRight = { v -> anchoredPopup.showForApp(v, app) }
         )
         return pill
     }
@@ -868,6 +1010,9 @@ class FocusPageView(
             val fmt = SimpleDateFormat("EEE, d MMM", ru).format(now).replaceFirstChar { it.uppercase() }
             val text = if (batteryPercent in 0..100) "$fmt  ·  $batteryPercent%" else fmt
             activeDateViews.forEach { it.text = text }
+        }
+        if (widgetStackView.visibility == View.VISIBLE) {
+            widgetStackView.refreshTelemetry(batteryPercent, isCharging)
         }
     }
 

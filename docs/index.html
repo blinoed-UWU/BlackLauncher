@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Black Launcher v4.0 — OLED Android-лаунчер и ИИ-Студия функций</title>
-  <meta name="description" content="Сверхлёгкий Android-лаунчер весом 991 КБ: True Black OLED, Liquid Frosted Glass с GPU-блюром, непрерывный drag-and-drop и встроенный конструктор ИИ-функций без доступа к интернету.">
+  <title>Black Launcher v5.0.0 — Apex Flagship OLED Android-лаунчер</title>
+  <meta name="description" content="Сверхлёгкий флагманский Android-лаунчер весом 1021 КБ (0.997 МБ) на чистом Kotlin: True Black OLED, волновой алфавит, Cover-папки, #теги и Power Omnibox, свайп-стек виджетов и офлайн ИИ-Студия с 0 разрешений INTERNET.">
   <meta name="theme-color" content="#000000">
   <link rel="icon" type="image/svg+xml" href="assets/icon-stealth-apex.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,51 +22,56 @@
         <span>Black Launcher</span>
       </a>
       <nav class="main-nav" aria-label="Навигация по странице">
-        <a href="#screens">Экраны</a>
+        <a href="#atelier-live">Live Ателье</a>
+        <a href="#features">Возможности v5</a>
+        <a href="#compare">Сравнение</a>
         <a href="#neural-studio">ИИ-Студия</a>
-        <a href="#atelier">Детализация</a>
-        <a href="#specs">Замеры</a>
+        <a href="#specs">Проверка APK</a>
         <a href="https://github.com/blinoed-UWU/BlackLauncher" target="_blank" rel="noopener">GitHub</a>
       </nav>
-      <a class="btn btn-primary btn-sm" href="https://github.com/blinoed-UWU/BlackLauncher/releases/download/v4.0.0/BlackLauncher-v4.0.0-release.apk">
-        Скачать APK
+      <a class="btn btn-primary btn-sm" id="headerDownloadBtn" href="https://github.com/blinoed-UWU/BlackLauncher/releases/download/v5.0.0/BlackLauncher-v5.0.0-release.apk">
+        Скачать v5.0.0
       </a>
     </div>
   </header>
 
   <main id="main">
+    <!-- Hero -->
     <section id="top" class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
           <div class="release-line">
-            <span class="version-pill">v4.0.0 Neural &amp; Atelier</span>
-            <span class="meta-fact">Android 8.0–15+</span>
-            <span class="meta-fact">991 КБ</span>
+            <span class="version-pill">v5.0.0 Apex Flagship</span>
+            <span class="meta-fact">Android 8.0–15+ (API 26–35)</span>
+            <span class="meta-fact" id="heroApkBadge">1021 КБ (0.997 МБ) · Подпись v2</span>
           </div>
 
-          <h1>Чёрный Android-лаунчер весом меньше мегабайта, который растёт с помощью нейросети.</h1>
+          <h1>Флагманский чёрный лаунчер без доступа к сети, собранный для плавности даже на 2 ГБ ОЗУ.</h1>
 
           <p class="hero-lead">
-            Полноценный ежедневный домашний экран на чистом Kotlin без тяжёлых фреймворков.
-            Плавно работает даже на 2 ГБ ОЗУ, поддерживает True Black OLED и Liquid Frosted Glass с GPU-блюром,
-            а встроенная ИИ-Студия позволяет создавать свои виджеты, команды поиска, сценарии и темы без разрешения на интернет.
+            Чистый Kotlin, нативные Android Views и SQLite WAL v4 без Jetpack Compose и аналитики.
+            В v5.0.0 добавлены волновой алфавит, встроенные превью уведомлений, Cover-папки, <code>#теги</code> и Power Omnibox,
+            свайп-стек виджетов, адаптивный акцент из обоев и тактильные пружины.
           </p>
 
           <div class="hero-actions">
-            <a class="btn btn-primary" href="https://github.com/blinoed-UWU/BlackLauncher/releases/download/v4.0.0/BlackLauncher-v4.0.0-release.apk">
-              Скачать BlackLauncher-v4.0.0-release.apk
+            <a class="btn btn-primary" id="heroDownloadBtn" href="https://github.com/blinoed-UWU/BlackLauncher/releases/download/v5.0.0/BlackLauncher-v5.0.0-release.apk">
+              Скачать APK v5.0.0
             </a>
-            <a class="btn btn-secondary" href="https://github.com/blinoed-UWU/BlackLauncher" target="_blank" rel="noopener">
-              Открыть на GitHub
+            <a class="btn btn-secondary" href="#atelier-live">
+              Попробовать Live Ателье
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/blinoed-UWU/BlackLauncher" target="_blank" rel="noopener">
+              Открыть GitHub
             </a>
           </div>
 
           <div class="checksum-box">
             <div class="checksum-head">
-              <span>SHA-256 подписанного APK (v2)</span>
-              <button type="button" class="inline-copy" id="copyShaBtn">Скопировать</button>
+              <span id="shaLabel">SHA-256 подписанного Release APK (v5.0.0 · 1 045 501 байт)</span>
+              <button type="button" class="inline-copy" id="copyShaBtn">Скопировать SHA-256</button>
             </div>
-            <code id="apkSha256">eb696a424ab1916ea5b0b7a5ad5122caf06aad186b0a56edaad6d890c0b5c69f</code>
+            <code id="apkSha256">986f1a08afb06c56f8592515bf331145a62f576fefe0882eabc816b45c018e77</code>
           </div>
 
           <dl class="hero-metrics" aria-label="Ключевые характеристики">
@@ -75,16 +80,16 @@
               <dd>0 разрешений</dd>
             </div>
             <div>
-              <dt>Медиана кадра</dt>
-              <dd>5 мс (2 мс GPU)</dd>
+              <dt>Размер Release APK</dt>
+              <dd>1021 КБ (0.997 МБ)</dd>
             </div>
             <div>
-              <dt>Java Heap</dt>
-              <dd>6.7 МБ</dd>
+              <dt>Автотесты (JUnit4)</dt>
+              <dd id="metricFrameTime">37 / 37 (9 наборов)</dd>
             </div>
             <div>
-              <dt>Юнит-тесты</dt>
-              <dd>24 / 24 пройдено</dd>
+              <dt>База Waydroid (v4.0)</dt>
+              <dd id="metricMemoryTests">5 мс медиана · 6.7 МБ</dd>
             </div>
           </dl>
         </div>
@@ -95,28 +100,40 @@
               <img
                 id="stageImage"
                 src="assets/screenshots/03-home-ai-widget.png"
-                alt="Главный экран Black Launcher v4.0 с живым ИИ-виджетом Помодоро и стеклом Liquid Glass"
+                alt="Скриншот Black Launcher из Waydroid: Фокус-экран с живым ИИ-виджетом и стеклом Liquid Glass"
                 width="1080"
                 height="2400"
               >
             </div>
           </div>
           <div class="stage-caption">
-            <strong id="stageTitle">Живой ИИ-виджет на Фокус-экране</strong>
-            <p id="stageDesc">Интерактивный таймер Помодоро, созданный описанием в ИИ-Студии, работает в режиме Liquid Frosted Glass с ледяным акцентом.</p>
+            <strong id="stageTitle">Фокус-экран с ИИ-виджетом</strong>
+            <p id="stageDesc">Интерактивный виджет Помодоро и избранные приложения в режиме Liquid Frosted Glass (базовые снимки Waydroid v4.0; live-прогон v5 ожидает обновления ядра хоста).</p>
           </div>
           <div class="stage-tabs" role="tablist" aria-label="Скриншоты Black Launcher из Waydroid">
             <button type="button" class="stage-tab is-active" role="tab" aria-selected="true"
               data-src="assets/screenshots/03-home-ai-widget.png"
-              data-title="Живой ИИ-виджет на Фокус-экране"
-              data-desc="Интерактивный таймер Помодоро, созданный описанием в ИИ-Студии, работает в режиме Liquid Frosted Glass с ледяным акцентом.">
-              ИИ-Виджет
+              data-title="Фокус-экран с ИИ-виджетом"
+              data-desc="Интерактивный виджет Помодоро и избранные приложения в режиме Liquid Frosted Glass.">
+              Фокус
             </button>
             <button type="button" class="stage-tab" role="tab" aria-selected="false"
               data-src="assets/screenshots/01-home-void.png"
               data-title="Pure Void OLED (#000000)"
-              data-desc="Двухэтажные часы Void Lockscreen, Stealth-капсула (ОЗУ, фонарик без камеры, сеть, Дзен), заметка и 5-слотовый Док.">
-              OLED Экран
+              data-desc="Часы Void Lockscreen, Stealth-капсула (ОЗУ, фонарик без камеры, сеть, Дзен), заметка и 5-слотовый Док.">
+              Сетка / OLED
+            </button>
+            <button type="button" class="stage-tab" role="tab" aria-selected="false"
+              data-src="assets/screenshots/05-liquid-drawer.png"
+              data-title="App Drawer с аппаратным GPU-блюром"
+              data-desc="Стеклянное меню приложений на Android 12+ с RenderEffect, категориями, калькулятором и командами поиска.">
+              Меню
+            </button>
+            <button type="button" class="stage-tab" role="tab" aria-selected="false"
+              data-src="assets/screenshots/04-control-center.png"
+              data-title="Панель управления по свайпу вниз"
+              data-desc="Быстрые плитки 2×4, живые ползунки громкости и яркости, телеметрия ОЗУ/заряда и вход в ИИ-Студию.">
+              Панель
             </button>
             <button type="button" class="stage-tab" role="tab" aria-selected="false"
               data-src="assets/screenshots/02-neural-studio.png"
@@ -125,68 +142,557 @@
               ИИ-Студия
             </button>
             <button type="button" class="stage-tab" role="tab" aria-selected="false"
-              data-src="assets/screenshots/05-liquid-drawer.png"
-              data-title="App Drawer с аппаратным GPU-блюром"
-              data-desc="Стеклянное меню приложений на Android 12+ с RenderEffect, умными категориями, калькулятором %, конвертером и ИИ-командами.">
-              Liquid Меню
-            </button>
-            <button type="button" class="stage-tab" role="tab" aria-selected="false"
-              data-src="assets/screenshots/04-control-center.png"
-              data-title="Панель управления по свайпу вниз"
-              data-desc="Быстрые плитки 2×4, живые ползунки громкости и яркости, телеметрия ОЗУ/заряда и мгновенный вход в ИИ-Студию.">
-              Панель
-            </button>
-            <button type="button" class="stage-tab" role="tab" aria-selected="false"
               data-src="assets/screenshots/06-atelier-overview.png"
-              data-title="Визуальный режим обзора столов"
-              data-desc="Щипок двумя пальцами или долгий тап открывает миниатюры столов, управление страницами, замок раскладки и живые шторки.">
-              Обзор
+              data-title="Обзор столов и настройки Ателье"
+              data-desc="Управление страницами, замок раскладки, материалы поверхностей и тонкая геометрия сетки.">
+              Ателье
             </button>
           </div>
         </div>
       </div>
     </section>
 
+    <!-- Interactive Live Phone Atelier -->
+    <section id="atelier-live" class="section border-top">
+      <div class="container">
+        <div class="section-intro">
+          <h2>Интерактивное Live Ателье v5.0.0</h2>
+          <p>
+            Попробуйте ключевые новшества пятой версии прямо в браузере: переключайте материалы OLED и стекла,
+            примеряйте акценты, листайте стек виджетов, раскрывайте Cover-папки, фильтруйте <code>#теги</code>,
+            тестируйте Power Omnibox и ведите курсором по волновому алфавиту.
+          </p>
+        </div>
+
+        <div class="atelier-layout">
+          <div class="atelier-console">
+            <div class="control-group">
+              <div class="control-head">
+                <span class="control-title">Материал поверхности</span>
+                <span class="control-meta" id="surfaceSpecText">Pure OLED · 0 буфера обоев</span>
+              </div>
+              <div class="segmented-bar" role="group" aria-label="Материал поверхности">
+                <button type="button" class="seg-btn is-active" data-surface="oled" aria-pressed="true">Pure OLED</button>
+                <button type="button" class="seg-btn" data-surface="smoked" aria-pressed="false">Smoked Glass</button>
+                <button type="button" class="seg-btn" data-surface="liquid" aria-pressed="false">Liquid Frosted</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-head">
+                <span class="control-title">Акцентная палитра</span>
+                <span class="control-meta" id="accentContrastBadge">#38BDF8 · контраст 9.7:1 на OLED</span>
+              </div>
+              <div class="palette-grid" role="group" aria-label="Акцентная палитра">
+                <button type="button" class="swatch-btn is-active" data-accent="#38BDF8" data-accent-name="Cyber Cyan" data-adaptive="false" aria-pressed="true">
+                  <span class="swatch-dot" style="background:#38BDF8"></span>
+                  <span>Cyber Cyan</span>
+                </button>
+                <button type="button" class="swatch-btn" data-accent="#34D399" data-accent-name="Emerald" data-adaptive="false" aria-pressed="false">
+                  <span class="swatch-dot" style="background:#34D399"></span>
+                  <span>Emerald</span>
+                </button>
+                <button type="button" class="swatch-btn" data-accent="#F59E0B" data-accent-name="Amber" data-adaptive="false" aria-pressed="false">
+                  <span class="swatch-dot" style="background:#F59E0B"></span>
+                  <span>Amber</span>
+                </button>
+                <button type="button" class="swatch-btn" data-accent="#FB7185" data-accent-name="Crimson" data-adaptive="false" aria-pressed="false">
+                  <span class="swatch-dot" style="background:#FB7185"></span>
+                  <span>Crimson</span>
+                </button>
+                <button type="button" class="swatch-btn" data-accent="#2DD4BF" data-accent-name="Adaptive Wallpaper" data-adaptive="true" aria-pressed="false">
+                  <span class="swatch-dot swatch-adaptive"></span>
+                  <span>Adaptive Wallpaper</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-head">
+                <span class="control-title">Экран внутри макета</span>
+                <span class="control-meta">Кликабельный предпросмотр</span>
+              </div>
+              <div class="mode-cards" role="tablist" aria-label="Режимы Live Ателье">
+                <button type="button" class="mode-card is-active" role="tab" aria-selected="true" data-mode="focus">
+                  <strong>Фокус</strong>
+                  <span>Встроенные уведомления + свайп-стек виджетов</span>
+                </button>
+                <button type="button" class="mode-card" role="tab" aria-selected="false" data-mode="grid">
+                  <strong>Сетка</strong>
+                  <span>Cover-папки: тап запускает, свайп вверх раскрывает</span>
+                </button>
+                <button type="button" class="mode-card" role="tab" aria-selected="false" data-mode="drawer">
+                  <strong>Меню (Drawer)</strong>
+                  <span>Волновой алфавит + #теги + Power Omnibox</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="atelier-telemetry" aria-live="polite">
+              <span class="telemetry-dot" aria-hidden="true"></span>
+              <span id="atelierHint">Фокус-экран активен: перелистывайте карточки Widget Stack или нажмите на пилюлю Telegram с живым уведомлением.</span>
+            </div>
+          </div>
+
+          <div class="atelier-stage">
+            <div class="atelier-phone surface-oled" id="atelierPhone" style="--atelier-accent:#38BDF8">
+              <div class="phone-wallpaper" aria-hidden="true"></div>
+              <div class="phone-specular-rim" aria-hidden="true"></div>
+
+              <div class="phone-statusbar">
+                <span>14:20</span>
+                <span class="status-pill-right">0 NET · 86%</span>
+              </div>
+
+              <!-- MODE 1: FOCUS -->
+              <div class="phone-view is-active" id="modeFocus" data-mode-view="focus">
+                <div class="mock-clock">
+                  <div class="mock-time">14:20</div>
+                  <div class="mock-date">Четверг, 17 дек · Focus</div>
+                </div>
+
+                <!-- Swipeable Focus Widget Stack -->
+                <div class="fws-shell" id="fwsShell">
+                  <div class="fws-topbar">
+                    <span class="fws-label" id="fwsLabel">Widget Stack · Glance</span>
+                    <div class="fws-nav">
+                      <button type="button" class="fws-arrow" id="fwsPrev" aria-label="Предыдущая карточка стека">‹</button>
+                      <button type="button" class="fws-arrow" id="fwsNext" aria-label="Следующая карточка стека">›</button>
+                    </div>
+                  </div>
+
+                  <div class="fws-viewport">
+                    <div class="fws-card is-active" data-card="0" data-card-name="Glance & Telemetry">
+                      <div class="fws-glance-row">
+                        <div>
+                          <div class="fws-big">86%</div>
+                          <div class="fws-sub">Батарея · ~19ч</div>
+                        </div>
+                        <div class="fws-pills">
+                          <span class="fws-mini-pill">ОЗУ: 1.4 ГБ своб.</span>
+                          <span class="fws-mini-pill fws-accent-pill">HIGH_FLUIDITY</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="fws-card" data-card="1" data-card-name="AI Помодоро">
+                      <div class="fws-pomo-row">
+                        <div>
+                          <div class="fws-card-title">Фокус-таймер ИИ</div>
+                          <div class="fws-sub" id="mockPomoState">Готов · 25 мин</div>
+                        </div>
+                        <div class="fws-pomo-ctrl">
+                          <span class="fws-mono" id="mockPomoTime">25:00</span>
+                          <button type="button" class="fws-btn" id="mockPomoBtn">Старт</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="fws-card" data-card="2" data-card-name="Быстрый блокнот">
+                      <div class="fws-note-head">
+                        <span class="fws-card-title">Блокнот Фокуса</span>
+                        <button type="button" class="fws-link-btn" id="mockAddNoteShortcut">+ из Omnibox</button>
+                      </div>
+                      <ul class="fws-note-list" id="mockScratchpadList">
+                        <li>Проверить APK через aapt2</li>
+                        <li>Тест Cover-папок и #тегов</li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div class="fws-dots" role="tablist" aria-label="Карточки Focus Widget Stack">
+                    <button type="button" class="fws-dot is-active" data-dot="0" aria-label="Карточка 1: Glance" aria-selected="true"></button>
+                    <button type="button" class="fws-dot" data-dot="1" aria-label="Карточка 2: ИИ Помодоро" aria-selected="false"></button>
+                    <button type="button" class="fws-dot" data-dot="2" aria-label="Карточка 3: Быстрый блокнот" aria-selected="false"></button>
+                  </div>
+                </div>
+
+                <!-- Favorite Pills with Inline Notification Previews -->
+                <div class="focus-fav-list" aria-label="Избранные приложения с превью уведомлений">
+                  <button type="button" class="fav-pill" data-app="Telegram" data-notif="Алексей: Сборка v5.0.0 прошла CI без единой ошибки">
+                    <span class="fav-icon">TG</span>
+                    <span class="fav-body">
+                      <span class="fav-top">
+                        <span class="fav-name">Telegram</span>
+                        <span class="fav-badge">2</span>
+                      </span>
+                      <span class="fav-inline-notif">Алексей: Сборка v5 прошла CI без ошибок</span>
+                    </span>
+                  </button>
+
+                  <button type="button" class="fav-pill" data-app="Почта" data-notif="GitHub: Privacy & APK Size Gate PASS">
+                    <span class="fav-icon">ML</span>
+                    <span class="fav-body">
+                      <span class="fav-top">
+                        <span class="fav-name">Почта</span>
+                        <span class="fav-badge">1</span>
+                      </span>
+                      <span class="fav-inline-notif">GitHub: Privacy &amp; APK Size Gate PASS</span>
+                    </span>
+                  </button>
+
+                  <button type="button" class="fav-pill" data-app="Терминал" data-notif="">
+                    <span class="fav-icon">&gt;_</span>
+                    <span class="fav-body">
+                      <span class="fav-top">
+                        <span class="fav-name">Терминал</span>
+                      </span>
+                      <span class="fav-inline-notif is-muted">#инструменты · Быстрый запуск</span>
+                    </span>
+                  </button>
+
+                  <button type="button" class="fav-pill" data-app="Плеер" data-notif="Сейчас играет · Synth OLED Mix">
+                    <span class="fav-icon">♫</span>
+                    <span class="fav-body">
+                      <span class="fav-top">
+                        <span class="fav-name">Плеер</span>
+                      </span>
+                      <span class="fav-inline-notif">Сейчас играет · Synth OLED Mix</span>
+                    </span>
+                  </button>
+                </div>
+
+                <div class="mock-toast" id="focusMockToast" aria-live="polite">Нажмите на пилюлю для тактильной пружины</div>
+              </div>
+
+              <!-- MODE 2: GRID (Cover Folders) -->
+              <div class="phone-view" id="modeGrid" data-mode-view="grid">
+                <div class="grid-header-bar">
+                  <span>Стол 1 · Cover Folders</span>
+                  <span class="grid-hint-tag">Тап → старт · ⌃ → папка</span>
+                </div>
+
+                <div class="mock-grid">
+                  <div class="cover-tile-wrap">
+                    <button type="button" class="grid-tile is-cover" data-cover-primary="Заметки" data-cover-id="work">
+                      <span class="tile-glyph">ЗМ</span>
+                      <span class="cover-corner" aria-hidden="true"></span>
+                      <span class="tile-label">Работа</span>
+                    </button>
+                    <button type="button" class="cover-expand-btn" data-open-folder="work" aria-label="Раскрыть Cover-папку Работа">⌃</button>
+                  </div>
+
+                  <div class="cover-tile-wrap">
+                    <button type="button" class="grid-tile is-cover" data-cover-primary="Музыка" data-cover-id="media">
+                      <span class="tile-glyph">♫</span>
+                      <span class="cover-corner" aria-hidden="true"></span>
+                      <span class="tile-label">Медиа</span>
+                    </button>
+                    <button type="button" class="cover-expand-btn" data-open-folder="media" aria-label="Раскрыть Cover-папку Медиа">⌃</button>
+                  </div>
+
+                  <button type="button" class="grid-tile" data-simple-app="Камера">
+                    <span class="tile-glyph">◉</span>
+                    <span class="tile-label">Камера</span>
+                  </button>
+
+                  <button type="button" class="grid-tile" data-simple-app="Карты">
+                    <span class="tile-glyph">⌖</span>
+                    <span class="tile-label">Карты</span>
+                  </button>
+
+                  <button type="button" class="grid-tile" data-simple-app="Часы">
+                    <span class="tile-glyph">◷</span>
+                    <span class="tile-label">Часы</span>
+                  </button>
+
+                  <button type="button" class="grid-tile" data-simple-app="Калькулятор">
+                    <span class="tile-glyph">±</span>
+                    <span class="tile-label">Счёт</span>
+                  </button>
+
+                  <button type="button" class="grid-tile" data-simple-app="Файлы">
+                    <span class="tile-glyph">▤</span>
+                    <span class="tile-label">Файлы</span>
+                  </button>
+
+                  <button type="button" class="grid-tile" data-simple-app="ИИ-Студия">
+                    <span class="tile-glyph">✦</span>
+                    <span class="tile-label">Студия</span>
+                  </button>
+                </div>
+
+                <!-- Floating Cover Folder Sheet -->
+                <div class="cover-sheet" id="coverSheet" hidden>
+                  <div class="cover-sheet-head">
+                    <strong id="coverSheetTitle">Папка «Работа» (Cover)</strong>
+                    <button type="button" class="cover-close-btn" id="coverSheetClose" aria-label="Закрыть папку">✕</button>
+                  </div>
+                  <div class="cover-sheet-apps" id="coverSheetApps"></div>
+                </div>
+
+                <div class="mock-toast" id="gridMockToast" aria-live="polite">Тап по Cover-папке запускает 1-е приложение; кнопка ⌃ открывает всю папку.</div>
+
+                <div class="mock-dock" aria-label="Док-панель">
+                  <button type="button" class="dock-btn" data-simple-app="Телефон">☎</button>
+                  <button type="button" class="dock-btn" data-simple-app="Telegram">TG</button>
+                  <button type="button" class="dock-btn" data-simple-app="Браузер">◎</button>
+                  <button type="button" class="dock-btn" data-simple-app="Терминал">&gt;_</button>
+                  <button type="button" class="dock-btn" data-simple-app="Настройки">⚙</button>
+                </div>
+              </div>
+
+              <!-- MODE 3: DRAWER (Wave Alphabet + #Tags + Power Omnibox) -->
+              <div class="phone-view" id="modeDrawer" data-mode-view="drawer">
+                <div class="mock-omnibox-wrap">
+                  <label class="sr-only" for="atelierOmnibox">Power Omnibox поиск</label>
+                  <input type="text" id="atelierOmnibox" class="mock-omnibox" placeholder="#тег, #00E5FF, 0xff, дата +14, + заметка" autocomplete="off">
+                </div>
+
+                <div class="omnibox-quick-examples" aria-label="Примеры команд Omnibox">
+                  <button type="button" class="omni-chip" data-omni="#работа">#работа</button>
+                  <button type="button" class="omni-chip" data-omni="#00E5FF">#00E5FF</button>
+                  <button type="button" class="omni-chip" data-omni="0xff">0xff</button>
+                  <button type="button" class="omni-chip" data-omni="дата +14">дата +14</button>
+                  <button type="button" class="omni-chip" data-omni="+ купить кофе">+ кофе</button>
+                </div>
+
+                <div class="drawer-tag-bar" id="drawerTagBar" role="group" aria-label="Фильтр по тегам приложений">
+                  <button type="button" class="dtag-chip is-active" data-tag="all">#все</button>
+                  <button type="button" class="dtag-chip" data-tag="работа">#работа</button>
+                  <button type="button" class="dtag-chip" data-tag="связь">#связь</button>
+                  <button type="button" class="dtag-chip" data-tag="инструменты">#инструменты</button>
+                  <button type="button" class="dtag-chip" data-tag="медиа">#медиа</button>
+                </div>
+
+                <!-- Omnibox Instant Tool Result Card -->
+                <div class="omni-result-card" id="omniResultCard" hidden></div>
+
+                <div class="drawer-body">
+                  <div class="drawer-app-list" id="drawerAppList"></div>
+
+                  <!-- Niagara Curved Wave Alphabet Rail -->
+                  <div class="wave-rail-wrap">
+                    <div class="wave-lens" id="waveLens" aria-hidden="true">А</div>
+                    <div class="wave-rail" id="waveRail" role="listbox" aria-label="Волновой алфавитный индекс"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- v5.0.0 Feature Bento -->
+    <section id="features" class="section border-top">
+      <div class="container">
+        <div class="section-intro">
+          <h2>Что нового в Black Launcher v5.0.0</h2>
+          <p>
+            Лучшие механики современных Android-лаунчеров, переписанные с нуля на чистом Kotlin без потери скорости
+            и с автоматической адаптацией под устройства от 2 ГБ ОЗУ.
+          </p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card span-7">
+            <div class="bento-kicker">Эргономика одной руки</div>
+            <h3>Волновой алфавит и встроенные превью уведомлений</h3>
+            <p>
+              Линейка <code>AlphabetIndexRailView</code> при касании мягко изгибается по косинусной волне,
+              подсвечивает выбранную букву акцентом и выводит OLED-лупу рядом с пальцем (0 аллокаций в <code>onDraw()</code>).
+              На Фокус-экране избранные пилюли сразу показывают сниппет последнего уведомления и открывают меню по свайпу вправо.
+            </p>
+          </article>
+
+          <article class="bento-card span-5">
+            <div class="bento-kicker">Сетка и цвет</div>
+            <h3>Cover-папки и адаптивный акцент</h3>
+            <p>
+              В режиме Cover короткий тап по папке запускает её главное приложение, а свайп вверх раскрывает всё содержимое.
+              <code>AdaptivePaletteExtractor</code> подбирает цвет из обоев через системный <code>WallpaperColors</code> (API 27+)
+              с авто-усилением контраста ≥ 4.5:1 на OLED.
+            </p>
+          </article>
+
+          <article class="bento-card span-5">
+            <div class="bento-kicker">Поиск и теги</div>
+            <h3><code>#Теги приложений</code> и Power Omnibox</h3>
+            <p>
+              Теги хранятся в SQLite v4 и фильтруются чипами или запросом <code>#работа</code>.
+              В той же строке поиска работают Hex Color Inspector (<code>#00E5FF</code>), конвертер систем счисления (<code>0xff</code>, <code>bin 42</code>),
+              калькулятор дат (<code>дата +14</code>) и мгновенное добавление заметки (<code>+ текст</code>).
+            </p>
+          </article>
+
+          <article class="bento-card span-7">
+            <div class="bento-kicker">Фокус-экран</div>
+            <h3>Свайп-стек виджетов <code>FocusWidgetStackView</code></h3>
+            <p>
+              Не перегружает главный экран: одна компактная горизонтальная колода объединяет живую телеметрию
+              (заряд, свободная ОЗУ, профиль Auto-Tune), системный или ИИ-виджет, быстрый блокнот (связанный с Omnibox <code>+</code>)
+              и мини-плеер «Сейчас играет».
+            </p>
+          </article>
+
+          <article class="bento-card span-6">
+            <div class="bento-kicker">Тактильность и стекло</div>
+            <h3>Пружинная физика, Specular Rim и пул волн</h3>
+            <p>
+              <code>TactileSpringHelper</code> добавляет физический отклик <code>SpringAnimation</code> и композитный GPU-каскад появления списков.
+              Поверхности <em>Smoked Glass</em> и <em>Liquid Frosted</em> дополнены верхним 1dp-бликом без шейдерных тормозов,
+              а <code>LiquidRippleOverlayView</code> держит пул из 3 одновременных волн с 0 аллокаций на кадр.
+            </p>
+          </article>
+
+          <article class="bento-card span-6">
+            <div class="bento-kicker">Архитектура под 2 ГБ ОЗУ</div>
+            <h3>Авто-тюнер, SQLite WAL v4 и бэкап v5</h3>
+            <p>
+              Профиль <code>ULTRA_LIGHT</code> и системный <code>Reduced Motion</code> автоматически отключают блюр, каскады и волну
+              ради стабильных 60 Гц. Миграция БД v3 → v4 бережно сохраняет раскладку, а JSON-бэкап v5 обратно совместим с архивами v1–v4.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Honest Competitor Comparison Table -->
+    <section id="compare" class="section border-top">
+      <div class="container">
+        <div class="section-intro">
+          <h2>Честное сравнение с популярными лаунчерами</h2>
+          <p>
+            Без маркетинговых натяжек: у каждого лаунчера есть сильные стороны. Black Launcher v5 создан для тех,
+            кому нужны флагманские функции, открытый код и <strong>ноль сетевых разрешений</strong> в ультракомпактном APK.
+          </p>
+        </div>
+
+        <div class="compare-wrap" tabindex="0" role="region" aria-label="Таблица сравнения лаунчеров">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th scope="col">Критерий</th>
+                <th scope="col" class="col-bl">Black Launcher v5</th>
+                <th scope="col">Niagara</th>
+                <th scope="col">Kvaesitso</th>
+                <th scope="col">Smart Launcher 6</th>
+                <th scope="col">Lawnchair</th>
+                <th scope="col">VoidLauncher</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Размер APK</th>
+                <td class="col-bl" id="compareApkSize"><strong>1021 КБ</strong> (0.997 МБ)</td>
+                <td>~12–16 МБ</td>
+                <td>~18–25 МБ</td>
+                <td>~22–30 МБ</td>
+                <td>~10–18 МБ</td>
+                <td>&lt; 2 МБ</td>
+              </tr>
+              <tr>
+                <th scope="row">Память / слабые устройства</th>
+                <td class="col-bl"><strong>От 2 ГБ ОЗУ</strong> (Pure Views)</td>
+                <td>Лёгкий</td>
+                <td>Средний (Compose)</td>
+                <td>Средний / выше</td>
+                <td>Средний</td>
+                <td>Минимальный</td>
+              </tr>
+              <tr>
+                <th scope="row">0 разрешений <code>INTERNET</code></th>
+                <td class="col-bl"><span class="cmp-yes">Да (CI Gate)</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+                <td><span class="cmp-mid">Опц. сеть</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+                <td><span class="cmp-yes">Да</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Cover-папки</th>
+                <td class="col-bl"><span class="cmp-yes">Да</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+                <td><span class="cmp-yes">Да</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+              </tr>
+              <tr>
+                <th scope="row"><code>#Теги</code> + Power Omnibox</th>
+                <td class="col-bl"><span class="cmp-yes">Да (#tag, HEX, Base, Date)</span></td>
+                <td><span class="cmp-mid">Базовый</span></td>
+                <td><span class="cmp-yes">Да (эталон)</span></td>
+                <td><span class="cmp-mid">Базовый</span></td>
+                <td><span class="cmp-mid">Базовый</span></td>
+                <td><span class="cmp-no">Минимум</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Волновой алфавит + уведомления</th>
+                <td class="col-bl"><span class="cmp-yes">Да</span></td>
+                <td><span class="cmp-yes">Да (эталон)</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Свайп-стек виджетов</th>
+                <td class="col-bl"><span class="cmp-yes">Да (бесплатно)</span></td>
+                <td><span class="cmp-mid">Pro</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+                <td><span class="cmp-mid">Pro</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+              </tr>
+              <tr>
+                <th scope="row">Офлайн ИИ-Студия модулей</th>
+                <td class="col-bl"><span class="cmp-yes">Да (App + Web JSON)</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+                <td><span class="cmp-no">Нет</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Offline AI Micro-Widget Web Studio -->
     <section id="neural-studio" class="section border-top">
       <div class="container">
         <div class="section-intro">
-          <h2>Конструктор ИИ-функций прямо здесь</h2>
+          <h2>Web ИИ-Студия микро-виджетов (v5 пресеты)</h2>
           <p>
-            Опиши нужную функцию на русском или выбери шаблон. Конструктор соберёт проверенный модуль формата
-            <code>BlackExtensionPack v1</code>, покажет живой предпросмотр, и ты сможешь вставить JSON в приложение
-            (раздел <strong>ИИ-Студия</strong>) или скопировать промпт для ChatGPT, Gemini и Claude.
+            Опишите нужную функцию на русском или выберите готовый пресет v5. Конструктор локально в браузере соберёт
+            проверенный модуль <code>BlackExtensionPack v1</code> с живым предпросмотром, готовый для импорта в
+            <strong>Black Launcher → ИИ-Студия</strong>.
           </p>
         </div>
 
         <div class="studio-layout">
           <div class="studio-controls">
-            <label class="field-label" for="studioPrompt">Опиши новую функцию для лаунчера</label>
-            <textarea id="studioPrompt" rows="3" placeholder="Например: Таймер помодоро на 35 минут с изумрудным цветом #34D399"></textarea>
+            <label class="field-label" for="studioPrompt">Описание модуля для генератора</label>
+            <textarea id="studioPrompt" rows="3" placeholder="Например: Таймер помодоро на 25 минут с акцентом #38BDF8"></textarea>
 
-            <div class="preset-chips" aria-label="Готовые примеры запросов">
-              <button type="button" class="preset-chip" data-prompt="Таймер Помодоро 35 минут с акцентом #34D399">Помодоро 35м</button>
-              <button type="button" class="preset-chip" data-prompt="Счётчик воды 8 стаканов #38BDF8">Вода 8 стак.</button>
-              <button type="button" class="preset-chip" data-prompt="Чеклист на день: Тренировка, Код, Чтение, Вода">Чеклист дня</button>
-              <button type="button" class="preset-chip" data-prompt="Обратный отсчёт до Нового года 2027-01-01 #A78BFA">Отсчёт до 2027</button>
-              <button type="button" class="preset-chip" data-prompt="Команда гх для поиска на GitHub">Команда «гх»</button>
-              <button type="button" class="preset-chip" data-prompt="Команда ндс 1.2 для расчёта">Формула НДС</button>
-              <button type="button" class="preset-chip" data-prompt="Автоматизация: если заряд ниже 20%, включай Pure OLED и дзен">Энерго-Стелс &lt;20%</button>
-              <button type="button" class="preset-chip" data-prompt="Киберпанк тема #00F0FF со стеклом и техно-часами">Тема Кибер-Лёд</button>
+            <div class="preset-chips" aria-label="Готовые пресеты v5">
+              <button type="button" class="preset-chip is-selected" data-prompt="Таймер Помодоро 25 минут с акцентом #38BDF8">Помодоро Фокус 25м</button>
+              <button type="button" class="preset-chip" data-prompt="Панель быстрых тегов и макросов: Работа, GitHub, Фонарик, Дзен #34D399">Quick Tag Hub</button>
+              <button type="button" class="preset-chip" data-prompt="Чеклист на день: Код, Тренировка, Чтение 20 мин, Вода #F59E0B">Чеклист дня</button>
+              <button type="button" class="preset-chip" data-prompt="Счётчик воды 8 стаканов #38BDF8">Трекер воды</button>
+              <button type="button" class="preset-chip" data-prompt="Прогресс дня с 7 до 23 часов #2DD4BF">Прогресс дня</button>
+              <button type="button" class="preset-chip" data-prompt="Обратный отсчёт до 2027-01-01 #FB7185">Отсчёт 2027</button>
+              <button type="button" class="preset-chip" data-prompt="Команда гх для поиска на GitHub #38BDF8">Команда «гх»</button>
+              <button type="button" class="preset-chip" data-prompt="Автоматизация: если заряд ниже 20%, включай Pure OLED и дзен #34D399">Энерго-Стелс &lt;20%</button>
+              <button type="button" class="preset-chip" data-prompt="Кибер-стекло тема #38BDF8 со стеклом и техно-часами">Тема Liquid Glass</button>
             </div>
 
             <div class="studio-form-row">
               <div>
                 <label class="field-label" for="accentPicker">Акцент модуля</label>
                 <div class="color-row">
-                  <input type="color" id="accentPicker" value="#34D399" aria-label="Выбрать цвет акцента">
-                  <input type="text" id="accentHexInput" value="#34D399" maxlength="7" aria-label="HEX код акцента">
+                  <input type="color" id="accentPicker" value="#38BDF8" aria-label="Выбрать цвет акцента">
+                  <input type="text" id="accentHexInput" value="#38BDF8" maxlength="7" aria-label="HEX код акцента">
                 </div>
               </div>
               <div>
                 <label class="field-label" for="pinFocusToggle">Размещение</label>
                 <label class="checkbox-pill">
                   <input type="checkbox" id="pinFocusToggle" checked>
-                  <span>Закрепить на Фокус-экране</span>
+                  <span>В Focus Widget Stack</span>
                 </label>
               </div>
             </div>
@@ -203,141 +709,87 @@
           <div class="studio-output">
             <div class="code-head">
               <span>BlackExtensionPack v1 (JSON)</span>
-              <span class="sandbox-note">Песочница: 0 eval, белый список URI</span>
+              <span class="sandbox-note">Песочница: 0 eval · белый список URI</span>
             </div>
             <pre class="code-box"><code id="jsonOutput"></code></pre>
             <div class="studio-buttons">
-              <button type="button" class="btn btn-primary" id="copyJsonBtn">Скопировать JSON модуль</button>
-              <button type="button" class="btn btn-secondary" id="downloadJsonBtn">Скачать .json файл</button>
-              <button type="button" class="btn btn-ghost" id="copyAiPromptBtn">Скопировать промпт для ChatGPT / Gemini / Claude</button>
+              <button type="button" class="btn btn-primary" id="copyJsonBtn">Скопировать JSON</button>
+              <button type="button" class="btn btn-secondary" id="downloadJsonBtn">Скачать .json</button>
+              <button type="button" class="btn btn-ghost" id="copyAiPromptBtn">Промпт для ChatGPT / Gemini / Claude</button>
             </div>
             <p class="studio-status" id="studioStatus" role="status" aria-live="polite">
-              Открой Black Launcher → ИИ-Студия → Импорт JSON от ИИ и вставь скопированный код.
+              Откройте Black Launcher → ИИ-Студия → Импорт JSON и вставьте скопированный модуль.
             </p>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="atelier" class="section border-top">
-      <div class="container">
-        <div class="section-intro">
-          <h2>Детализация уровня Atelier без потери 60/120 Гц</h2>
-          <p>
-            Каждый визуальный и поведенческий параметр настраивается отдельно, при этом базовые настройки из коробки
-            автоматически подбираются под объём ОЗУ и частоту экрана устройства.
-          </p>
-        </div>
-
-        <div class="feature-matrix">
-          <article class="feature-block">
-            <h3>Тактильный Drag-and-Drop и папки</h3>
-            <p>
-              Удержание иконки на 360 мс открывает привязанное меню со шорткатами <code>LauncherApps</code> и превью уведомления.
-              Если повести палец дальше, иконка непрерывно переносится между меню, сеткой, Доком и соседними экранами,
-              а наведение на другую иконку собирает папку.
-            </p>
-          </article>
-
-          <article class="feature-block">
-            <h3>Три материала поверхностей</h3>
-            <p>
-              <strong>Pure Void OLED</strong> отключает буфер обоев ради максимальной автономности.
-              <strong>Obsidian Smoked Glass</strong> добавляет системные обои с параллаксом и зумом глубины.
-              <strong>Liquid Frosted Glass</strong> включает аппаратный GPU-блюр <code>RenderEffect</code> (Android 12+), автоматически отключаемый в профиле <code>Ultra-Light</code>.
-            </p>
-          </article>
-
-          <article class="feature-block">
-            <h3>Точная геометрия и типографика</h3>
-            <p>
-              Любой свой HEX-акцент (<code>#RRGGBB</code>), плавное скругление иконок Monarch от 8% (квадрат) до 50% (круг),
-              масштаб иконок 75–130%, масштаб и жирность подписей, внешние отступы сетки, радиус и прозрачность Дока (4–6 слотов),
-              яркость контуров стекла и 4 стиля часов.
-            </p>
-          </article>
-
-          <article class="feature-block">
-            <h3>Умный офлайн Omnibox и жесты</h3>
-            <p>
-              Поиск по приложениям с автоисправлением раскладки RU/EN, кэшированный индекс без лишних аллокаций,
-              калькулятор с процентами (<code>3500 - 15%</code>), конвертер величин (<code>100 km to mi</code>),
-              ваши ИИ-команды, а также настройка свайпа вниз, двойного тапа и кнопки Home.
-            </p>
-          </article>
-
-          <article class="feature-block">
-            <h3>Полная поддержка экосистемы Android</h3>
-            <p>
-              Системные виджеты с 4-сторонним изменением размера, перетаскиваемые и масштабируемые ИИ-виджеты на сетке,
-              приём закреплённых PWA-ярлыков из Chrome/браузеров, числовые бейджи уведомлений, Hidden Vault с солёным SHA-256 PIN
-              и переносимый JSON-бэкап v4.
-            </p>
-          </article>
-
-          <article class="feature-block">
-            <h3>Оптимизация под слабые телефоны</h3>
-            <p>
-              Никакого Jetpack Compose, WebView или Material-раздувания: чистый Kotlin, кастомный O(N) <code>CellGridLayout</code>
-              с нулевыми аллокациями в <code>dispatchDraw</code>, SQLite WAL, кэш иконок по профилю ОЗУ (6 / 16 / 28 МБ)
-              и аппаратные слои строго на время анимации.
-            </p>
-          </article>
-        </div>
-      </div>
-    </section>
-
+    <!-- Verified Specs, Security & 3-Step Install -->
     <section id="specs" class="section border-top">
       <div class="container specs-grid">
         <div>
-          <h2>Проверенные факты и приватность</h2>
+          <h2>Проверенная приватность и установка</h2>
           <p class="specs-lead">
-            Каждая сборка проверяется через <code>aapt2</code>, <code>apksigner</code>, JUnit и живой прогон в Waydroid (Android 13, 1080×2400) в роли системного <code>HOME</code>.
+            Каждая сборка проходит CI-гейт разрешений через <code>aapt2</code>, проверку цифровой подписи <code>apksigner</code>,
+            юнит-тесты и интерактивный прогон в Waydroid (Android 13, 1080×2400) в роли системного <code>HOME</code>.
           </p>
+
+          <div class="verify-block">
+            <h3>Независимая проверка APK до установки</h3>
+            <pre class="mini-cmd"><code>aapt2 dump permissions BlackLauncher-v5.0.0-release.apk
+apksigner verify --verbose BlackLauncher-v5.0.0-release.apk
+sha256sum BlackLauncher-v5.0.0-release.apk</code></pre>
+          </div>
+
           <div class="install-steps">
             <h3>Установка за 3 шага</h3>
             <ol>
-              <li>Скачай подписанный <strong>BlackLauncher-v4.0.0-release.apk</strong> с GitHub Releases.</li>
-              <li>Установи APK на Android 8.0+ (при запросе разреши установку из браузера или файлового менеджера).</li>
-              <li>Нажми кнопку «Домой» и выбери <strong>Black Launcher</strong> лаунчером по умолчанию.</li>
+              <li>Скачайте подписанный <strong>BlackLauncher-v5.0.0-release.apk</strong> с GitHub Releases и при желании сверьте SHA-256.</li>
+              <li>Установите APK на Android 8.0+ (при запросе разрешите установку из браузера или файлового менеджера).</li>
+              <li>Нажмите кнопку «Домой» и выберите <strong>Black Launcher</strong> лаунчером по умолчанию.</li>
             </ol>
           </div>
         </div>
 
         <div class="spec-table-wrap">
           <table class="spec-table">
-            <caption class="sr-only">Технические характеристики Black Launcher v4.0.0</caption>
+            <caption class="sr-only">Технические характеристики Black Launcher v5.0.0</caption>
             <tbody>
               <tr>
                 <th scope="row">Версия и API</th>
-                <td>v4.0.0 (code 4) · Android 8.0–15+ (minSdk 26 / targetSdk 35)</td>
+                <td>v5.0.0 (code 5) · Android 8.0–15+ (minSdk 26 / targetSdk 35)</td>
               </tr>
               <tr>
                 <th scope="row">Размер Release APK</th>
-                <td>991 КБ (R8 minify + shrinkResources + подпись v2)</td>
+                <td id="specApkSize"><strong>1021.0 КБ</strong> (0.997 МБ · 1 045 501 байт · R8 minify + shrinkResources + подпись v2)</td>
+              </tr>
+              <tr>
+                <th scope="row">SHA-256 (v5.0.0)</th>
+                <td><code>986f1a08afb06c56f8592515bf331145a62f576fefe0882eabc816b45c018e77</code></td>
               </tr>
               <tr>
                 <th scope="row">Сетевой доступ</th>
-                <td>Отсутствует (<code>0</code> разрешений <code>INTERNET</code>)</td>
+                <td>Отсутствует (<code>0</code> разрешений <code>INTERNET</code> — подтверждено <code>aapt2</code> и CI)</td>
               </tr>
               <tr>
-                <th scope="row">Камера</th>
-                <td>Не требуется (фонарик работает через <code>CameraManager.setTorchMode</code>)</td>
+                <th scope="row">Камера и хранилище</th>
+                <td>Не требуются (фонарик через <code>setTorchMode</code>, цвета обоев через <code>WallpaperColors</code>)</td>
               </tr>
               <tr>
-                <th scope="row">Фреймтайм (Waydroid)</th>
-                <td>50-й перц. 5 мс (GPU 2 мс) · 90-й перц. 10 мс · 95-й перц. 16 мс</td>
+                <th scope="row">Автотесты и Lint</th>
+                <td id="specTests"><strong>37 / 37 JUnit4</strong> (9 наборов, 0 ошибок) + <code>lintVitalRelease</code> + <code>apksigner verify</code> PASS</td>
               </tr>
               <tr>
-                <th scope="row">Память (dumpsys)</th>
-                <td>Java Heap 6.7 МБ · Автонастройка от 2 ГБ ОЗУ</td>
+                <th scope="row">Фреймтайм (база v4.0 Waydroid)</th>
+                <td id="specGfxInfo">50-й перц. 5 мс (GPU 2 мс) · 90-й перц. 10 мс · 95-й перц. 16 мс <em>(базовый замер v4.0; live Waydroid v5 отложен до перезагрузки ядра хоста)</em></td>
               </tr>
               <tr>
-                <th scope="row">Автотесты</th>
-                <td>24 / 24 JUnit-теста (поиск, математика, конвертер, бэкап, ИИ-песочница)</td>
+                <th scope="row">Память (база v4.0 Waydroid)</th>
+                <td id="specMemInfo">Java Heap 6.7 МБ · Автонастройка от 2 ГБ ОЗУ <em>(базовый замер v4.0)</em></td>
               </tr>
               <tr>
-                <th scope="row">Лицензия</th>
+                <th scope="row">Лицензия и код</th>
                 <td>MIT · Открытый исходный код на GitHub</td>
               </tr>
             </tbody>
@@ -351,13 +803,14 @@
     <div class="container footer-inner">
       <div class="footer-brand">
         <img src="assets/icon-stealth-apex.svg" alt="" width="24" height="24">
-        <span>Black Launcher · MIT License</span>
+        <span>Black Launcher v5.0.0 · MIT License</span>
       </div>
       <div class="footer-links">
-        <a href="https://github.com/blinoed-UWU/BlackLauncher/releases/latest" target="_blank" rel="noopener">Релизы GitHub</a>
+        <a href="https://github.com/blinoed-UWU/BlackLauncher/releases/tag/v5.0.0" target="_blank" rel="noopener">Релиз v5.0.0</a>
+        <a href="https://github.com/blinoed-UWU/BlackLauncher/blob/main/SECURITY.md" target="_blank" rel="noopener">Безопасность</a>
         <a href="https://github.com/blinoed-UWU/BlackLauncher/blob/main/docs/NEURAL_EXTENSIONS_SPEC.md" target="_blank" rel="noopener">Спецификация ИИ-модулей</a>
-        <a href="https://github.com/blinoed-UWU/BlackLauncher/blob/main/CHANGELOG.md" target="_blank" rel="noopener">История версий</a>
-        <a href="https://github.com/blinoed-UWU/BlackLauncher" target="_blank" rel="noopener">Исходный код</a>
+        <a href="https://github.com/blinoed-UWU/BlackLauncher/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+        <a href="https://github.com/blinoed-UWU/BlackLauncher" target="_blank" rel="noopener">GitHub</a>
       </div>
     </div>
   </footer>

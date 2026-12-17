@@ -4,8 +4,8 @@
     <string name="accessibility_service_label">Black Launcher — Жесты блокировки и шторки</string>
     <string name="accessibility_service_description">Используется исключительно по жесту пользователя для блокировки экрана двойным тапом и открытия шторки уведомлений свайпом вниз. Содержимое экрана не считывается, доступ в Интернет отсутствует.</string>
     <string name="notification_listener_label">Black Launcher — Точки уведомлений</string>
-    <string name="search_hint">Поиск приложений, 1450*0.85…</string>
-    <string name="drawer_search_hint">Поиск приложений, калькулятор…</string>
+    <string name="search_hint">Поиск, #тег, #00E5FF, + заметка…</string>
+    <string name="drawer_search_hint">Поиск, #тег, #00E5FF, + заметка, 0xff…</string>
     <string name="default_launcher_banner">Назначить Black Launcher главным экраном</string>
     <string name="settings_title">Настройки Black Launcher</string>
 </resources>

@@ -20,11 +20,12 @@ import kotlin.math.abs
 
 /**
  * Centralized GPU-composite window & surface animation controller.
- * Animates only translation/scale/alpha, never scale(0f), and honors Reduced Motion.
+ * Animates only translation/scale/alpha, never scale(0f), and honors Reduced Motion & ULTRA_LIGHT.
  */
 object WindowAnimationController {
 
     val EASE_OUT_STRONG = PathInterpolator(0.23f, 1f, 0.32f, 1f)
+    val EASE_IN_OUT_STRONG = PathInterpolator(0.77f, 0f, 0.175f, 1f)
     val EASE_DRAWER = PathInterpolator(0.32f, 0.72f, 0f, 1f)
 
     fun isReducedMotion(context: Context): Boolean {
@@ -45,26 +46,31 @@ object WindowAnimationController {
             return ActivityOptions.makeCustomAnimation(context, 0, 0).toBundle()
         }
 
-        // Tactile icon press feedback + subtle workspace depth zoom-out
-        sourceView?.let { v ->
-            v.animate().cancel()
-            v.scaleX = 0.92f
-            v.scaleY = 0.92f
-            v.animate()
-                .scaleX(1f)
-                .scaleY(1f)
-                .setDuration(120L)
-                .setInterpolator(EASE_OUT_STRONG)
-                .start()
+        val isUltraLight = tuning.profile == PerfProfile.ULTRA_LIGHT
+
+        // Tactile icon press settle + subtle workspace depth zoom-out (composite-only)
+        if (!isUltraLight) {
+            sourceView?.let { v ->
+                TactileSpringHelper.cancelSprings(v)
+                v.animate().cancel()
+                v.scaleX = 0.93f
+                v.scaleY = 0.93f
+                v.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(115L)
+                    .setInterpolator(EASE_OUT_STRONG)
+                    .start()
+            }
         }
 
         workspaceView?.let { ws ->
             ws.animate().cancel()
             ws.animate()
-                .scaleX(0.96f)
-                .scaleY(0.96f)
-                .alpha(0.84f)
-                .setDuration(tuning.animDurationMs.coerceIn(100L, 180L))
+                .scaleX(if (isUltraLight) 0.985f else 0.962f)
+                .scaleY(if (isUltraLight) 0.985f else 0.962f)
+                .alpha(if (isUltraLight) 0.9f else 0.84f)
+                .setDuration(tuning.animDurationMs.coerceIn(100L, 175L))
                 .setInterpolator(EASE_OUT_STRONG)
                 .start()
         }
@@ -124,7 +130,7 @@ object WindowAnimationController {
         if (style == WindowAnimStyle.FLUID_SPRING && tuning.profile != PerfProfile.ULTRA_LIGHT) {
             workspaceView.animate()
                 .alpha(1f)
-                .setDuration(160L)
+                .setDuration(155L)
                 .setInterpolator(EASE_OUT_STRONG)
                 .start()
             SpringAnimation(workspaceView, DynamicAnimation.SCALE_X, 1f).apply {
@@ -142,7 +148,7 @@ object WindowAnimationController {
                 .scaleX(1f)
                 .scaleY(1f)
                 .alpha(1f)
-                .setDuration(tuning.animDurationMs.coerceIn(110L, 190L))
+                .setDuration(tuning.animDurationMs.coerceIn(105L, 185L))
                 .setInterpolator(EASE_OUT_STRONG)
                 .start()
         }
@@ -201,10 +207,10 @@ object WindowAnimationController {
         }
         return ViewPager2.PageTransformer { page, position ->
             val absPos = abs(position).coerceIn(0f, 1f)
-            val scale = 1f - 0.045f * absPos
+            val scale = 1f - 0.042f * absPos
             page.scaleX = scale
             page.scaleY = scale
-            page.alpha = 1f - 0.22f * absPos
+            page.alpha = 1f - 0.20f * absPos
         }
     }
 }

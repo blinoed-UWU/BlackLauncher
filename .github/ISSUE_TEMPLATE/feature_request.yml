@@ -1,0 +1,54 @@
+name: Предложение функции (Feature Request)
+description: Предложить улучшение интерфейса, жеста, поиска, ИИ-Студии или оптимизации
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Напоминание о принципах **Black Launcher**:
+        - **0 разрешений `INTERNET` и `CAMERA`** — все функции работают полностью офлайн.
+        - **Чистый Kotlin + нативные Android Views** — сохраняем компактный APK и плавность на устройствах от 2 ГБ ОЗУ.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Область лаунчера
+      options:
+        - "Фокус-экран и Focus Widget Stack"
+        - "Классическая сетка, Док и Cover Folders"
+        - "App Drawer, Wave-алфавит, #Теги и Omnibox"
+        - "Анимации, стекло (OLED/Glass) и Adaptive Accent"
+        - "ИИ-Студия (BlackExtensionPack v1)"
+        - "Панель управления и жесты"
+        - "Приватность, Hidden Vault и Бэкап"
+        - "Другое"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую задачу решает функция?
+      description: Опишите ежедневный сценарий использования.
+      placeholder: "Когда я открываю лаунчер одной рукой, мне нужно быстро..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Предлагаемое решение
+      description: Как это должно выглядеть и работать?
+      placeholder: "Добавить настройку / жест / новый архетип ИИ-виджета..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Влияние на производительность и приватность
+      description: Требует ли идея новых системных разрешений или дополнительных ресурсов?
+      placeholder: "Работает полностью офлайн, без дополнительных разрешений и без нагрузки в ULTRA_LIGHT."
+    validations:
+      required: false

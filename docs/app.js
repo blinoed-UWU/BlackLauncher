@@ -1,28 +1,83 @@
 (() => {
   'use strict';
 
-  // 1. Copy SHA-256 checksum
+  // --- Shared color contrast helpers (WCAG 2.2 relative luminance against #000000) ---
+  function normalizeHex(raw) {
+    const m = /^#?([0-9a-fA-F]{6})$/.exec((raw || '').trim());
+    return m ? `#${m[1].toUpperCase()}` : null;
+  }
+
+  function hexToRgb(hex) {
+    const clean = hex.replace('#', '');
+    return {
+      r: parseInt(clean.slice(0, 2), 16),
+      g: parseInt(clean.slice(2, 4), 16),
+      b: parseInt(clean.slice(4, 6), 16)
+    };
+  }
+
+  function rgbToHsl(r, g, b) {
+    const rn = r / 255;
+    const gn = g / 255;
+    const bn = b / 255;
+    const max = Math.max(rn, gn, bn);
+    const min = Math.min(rn, gn, bn);
+    let h = 0;
+    let s = 0;
+    const l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      switch (max) {
+        case rn: h = (gn - bn) / d + (gn < bn ? 6 : 0); break;
+        case gn: h = (bn - rn) / d + 2; break;
+        default: h = (rn - gn) / d + 4; break;
+      }
+      h /= 6;
+    }
+    return {
+      h: Math.round(h * 360),
+      s: Math.round(s * 100),
+      l: Math.round(l * 100)
+    };
+  }
+
+  function oledContrastRatio(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    const lin = (c) => {
+      const s = c / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    return (lum + 0.05) / 0.05;
+  }
+
+  // --- 1. Copy SHA-256 checksum (or verification command in Phase 1) ---
   const copyShaBtn = document.getElementById('copyShaBtn');
   const shaEl = document.getElementById('apkSha256');
   if (copyShaBtn && shaEl) {
     copyShaBtn.addEventListener('click', async () => {
+      const rawText = shaEl.textContent.trim();
+      const isHash = /^[0-9a-f]{64}$/i.test(rawText);
+      const payload = isHash ? rawText : (copyShaBtn.dataset.copyFallback || rawText);
+      const orig = copyShaBtn.textContent;
       try {
-        await navigator.clipboard.writeText(shaEl.textContent.trim());
+        await navigator.clipboard.writeText(payload);
         copyShaBtn.textContent = 'Скопировано';
-        setTimeout(() => (copyShaBtn.textContent = 'Скопировать'), 1800);
+        setTimeout(() => (copyShaBtn.textContent = orig), 1800);
       } catch (_) {
         copyShaBtn.textContent = 'Выдели и скопируй';
       }
     });
   }
 
-  // 2. Interactive Real Waydroid Screenshot Stage
+  // --- 2. Interactive Real Waydroid Screenshot Stage ---
   const stageImg = document.getElementById('stageImage');
   const stageTitle = document.getElementById('stageTitle');
   const stageDesc = document.getElementById('stageDesc');
   const stageTabs = Array.from(document.querySelectorAll('.stage-tab'));
 
-  function activateTab(tab) {
+  function activateStageTab(tab) {
     stageTabs.forEach((btn) => {
       const active = btn === tab;
       btn.classList.toggle('is-active', active);
@@ -37,23 +92,612 @@
   }
 
   stageTabs.forEach((tab, idx) => {
-    tab.addEventListener('click', () => activateTab(tab));
+    tab.addEventListener('click', () => activateStageTab(tab));
     tab.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         const next = stageTabs[(idx + 1) % stageTabs.length];
         next.focus();
-        activateTab(next);
+        activateStageTab(next);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         const prev = stageTabs[(idx - 1 + stageTabs.length) % stageTabs.length];
         prev.focus();
-        activateTab(prev);
+        activateStageTab(prev);
       }
     });
   });
 
-  // 3. Web Neural Extension Studio (1:1 compatible with BlackExtensionPack v1 Android parser)
+  // --- 3. Interactive Live Phone Atelier ---
+  const atelierPhone = document.getElementById('atelierPhone');
+  const atelierHint = document.getElementById('atelierHint');
+  const surfaceSpecText = document.getElementById('surfaceSpecText');
+  const accentContrastBadge = document.getElementById('accentContrastBadge');
+
+  const SURFACE_DESCRIPTIONS = {
+    oled: 'Pure OLED · 0 буфера обоев',
+    smoked: 'Smoked Glass · обои + Specular Top Rim',
+    liquid: 'Liquid Frosted · GPU RenderEffect + Specular Rim'
+  };
+
+  function setAtelierHint(msg) {
+    if (atelierHint) atelierHint.textContent = msg;
+  }
+
+  // 3a. Surface switcher
+  const surfaceBtns = Array.from(document.querySelectorAll('[data-surface]'));
+  surfaceBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const surface = btn.dataset.surface || 'oled';
+      surfaceBtns.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      if (atelierPhone) {
+        atelierPhone.classList.remove('surface-oled', 'surface-smoked', 'surface-liquid');
+        atelierPhone.classList.add(`surface-${surface}`);
+      }
+      if (surfaceSpecText) {
+        surfaceSpecText.textContent = SURFACE_DESCRIPTIONS[surface] || surface;
+      }
+      setAtelierHint(`Поверхность переключена: ${SURFACE_DESCRIPTIONS[surface]}.`);
+    });
+  });
+
+  // 3b. Accent palette switcher
+  const swatchBtns = Array.from(document.querySelectorAll('[data-accent]'));
+  swatchBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const hex = btn.dataset.accent || '#38BDF8';
+      const name = btn.dataset.accentName || 'Accent';
+      const isAdaptive = btn.dataset.adaptive === 'true';
+      swatchBtns.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      if (atelierPhone) {
+        atelierPhone.style.setProperty('--atelier-accent', hex);
+        atelierPhone.classList.toggle('is-adaptive-bg', isAdaptive);
+      }
+      const ratio = oledContrastRatio(hex).toFixed(1);
+      if (accentContrastBadge) {
+        accentContrastBadge.textContent = isAdaptive
+          ? `${hex} · WallpaperColors OLED ${ratio}:1`
+          : `${hex} · контраст ${ratio}:1 на OLED`;
+      }
+      setAtelierHint(
+        isAdaptive
+          ? `Adaptive Wallpaper Accent (${hex}): цвет извлечён из системных обоев с OLED-контрастом ${ratio}:1.`
+          : `Акцент обновлён на ${name} (${hex}, контраст ${ratio}:1 на чистом OLED).`
+      );
+    });
+  });
+
+  // 3c. Mode switcher (Focus / Grid / Drawer)
+  const modeBtns = Array.from(document.querySelectorAll('[data-mode]'));
+  const modeViews = Array.from(document.querySelectorAll('[data-mode-view]'));
+  const MODE_HINTS = {
+    focus: 'Фокус-экран: листайте Focus Widget Stack или нажмите на пилюлю Telegram с живым уведомлением.',
+    grid: 'Сетка с Cover-папками: короткий тап запускает 1-е приложение папки, кнопка ⌃ раскрывает всю папку.',
+    drawer: 'App Drawer: введите #работа, #00E5FF, 0xff, дата +14 или + заметка, и поводите по волновому алфавиту справа.'
+  };
+
+  function switchAtelierMode(mode) {
+    modeBtns.forEach((b) => {
+      const active = b.dataset.mode === mode;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+    modeViews.forEach((v) => {
+      v.classList.toggle('is-active', v.dataset.modeView === mode);
+    });
+    setAtelierHint(MODE_HINTS[mode] || '');
+  }
+
+  modeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => switchAtelierMode(btn.dataset.mode || 'focus'));
+  });
+
+  // 3d. Focus Widget Stack (Swipeable + Buttons + Dots)
+  const fwsCards = Array.from(document.querySelectorAll('.fws-card'));
+  const fwsDots = Array.from(document.querySelectorAll('.fws-dot'));
+  const fwsLabel = document.getElementById('fwsLabel');
+  const fwsPrev = document.getElementById('fwsPrev');
+  const fwsNext = document.getElementById('fwsNext');
+  const fwsShell = document.getElementById('fwsShell');
+  let fwsIndex = 0;
+
+  function showFwsCard(idx) {
+    fwsIndex = (idx + fwsCards.length) % fwsCards.length;
+    fwsCards.forEach((card, i) => card.classList.toggle('is-active', i === fwsIndex));
+    fwsDots.forEach((dot, i) => {
+      const active = i === fwsIndex;
+      dot.classList.toggle('is-active', active);
+      dot.setAttribute('aria-selected', String(active));
+    });
+    const activeName = fwsCards[fwsIndex]?.dataset.cardName || 'Stack';
+    if (fwsLabel) fwsLabel.textContent = `Widget Stack · ${activeName}`;
+  }
+
+  if (fwsPrev) fwsPrev.addEventListener('click', () => showFwsCard(fwsIndex - 1));
+  if (fwsNext) fwsNext.addEventListener('click', () => showFwsCard(fwsIndex + 1));
+  fwsDots.forEach((dot) => {
+    dot.addEventListener('click', () => showFwsCard(parseInt(dot.dataset.dot || '0', 10)));
+  });
+
+  if (fwsShell) {
+    let startX = null;
+    fwsShell.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button')) return;
+      startX = e.clientX;
+    });
+    fwsShell.addEventListener('pointerup', (e) => {
+      if (startX === null) return;
+      const dx = e.clientX - startX;
+      startX = null;
+      if (Math.abs(dx) > 36) {
+        showFwsCard(dx < 0 ? fwsIndex + 1 : fwsIndex - 1);
+      }
+    });
+  }
+
+  // Mock Pomodoro inside Focus Widget Stack
+  const mockPomoTime = document.getElementById('mockPomoTime');
+  const mockPomoState = document.getElementById('mockPomoState');
+  const mockPomoBtn = document.getElementById('mockPomoBtn');
+  let mockPomoSec = 25 * 60;
+  let mockPomoTimer = null;
+
+  if (mockPomoBtn && mockPomoTime && mockPomoState) {
+    mockPomoBtn.addEventListener('click', () => {
+      if (mockPomoTimer) {
+        clearInterval(mockPomoTimer);
+        mockPomoTimer = null;
+        mockPomoBtn.textContent = 'Старт';
+        mockPomoState.textContent = 'На паузе';
+        return;
+      }
+      mockPomoBtn.textContent = 'Пауза';
+      mockPomoState.textContent = 'Фокус-сессия активна';
+      mockPomoTimer = setInterval(() => {
+        if (mockPomoSec > 0) mockPomoSec--;
+        const mm = String(Math.floor(mockPomoSec / 60)).padStart(2, '0');
+        const ss = String(mockPomoSec % 60).padStart(2, '0');
+        mockPomoTime.textContent = `${mm}:${ss}`;
+      }, 1000);
+    });
+  }
+
+  const mockAddNoteShortcut = document.getElementById('mockAddNoteShortcut');
+  if (mockAddNoteShortcut) {
+    mockAddNoteShortcut.addEventListener('click', () => {
+      switchAtelierMode('drawer');
+      const omni = document.getElementById('atelierOmnibox');
+      if (omni) {
+        omni.value = '+ проверить волновой алфавит';
+        omni.dispatchEvent(new Event('input'));
+        omni.focus();
+      }
+    });
+  }
+
+  // Focus Favorite Pills tactile spring + notification feedback
+  const focusMockToast = document.getElementById('focusMockToast');
+  document.querySelectorAll('.fav-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      pill.classList.add('is-springing');
+      setTimeout(() => pill.classList.remove('is-springing'), 140);
+      const app = pill.dataset.app || 'Приложение';
+      const notif = pill.dataset.notif;
+      const msg = notif
+        ? `${app} · Inline-уведомление: «${notif}»`
+        : `${app} · Тактильный пружинный запуск (SpringAnimation)`;
+      if (focusMockToast) focusMockToast.textContent = msg;
+      setAtelierHint(msg);
+    });
+  });
+
+  // 3e. Grid Mode: Smart Launcher Cover Folders
+  const COVER_FOLDERS = {
+    work: {
+      title: 'Папка «Работа» (Cover)',
+      apps: ['Заметки', 'Почта', 'GitHub', 'Календарь']
+    },
+    media: {
+      title: 'Папка «Медиа» (Cover)',
+      apps: ['Музыка', 'Подкасты', 'Галерея', 'Видео']
+    }
+  };
+  const coverSheet = document.getElementById('coverSheet');
+  const coverSheetTitle = document.getElementById('coverSheetTitle');
+  const coverSheetApps = document.getElementById('coverSheetApps');
+  const coverSheetClose = document.getElementById('coverSheetClose');
+  const gridMockToast = document.getElementById('gridMockToast');
+
+  function openCoverFolder(folderId) {
+    const folder = COVER_FOLDERS[folderId];
+    if (!folder || !coverSheet || !coverSheetTitle || !coverSheetApps) return;
+    coverSheetTitle.textContent = folder.title;
+    coverSheetApps.innerHTML = '';
+    folder.apps.forEach((appName) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cover-sub-btn';
+      btn.innerHTML = `<strong>${appName.slice(0, 2).toUpperCase()}</strong><span>${appName}</span>`;
+      btn.addEventListener('click', () => {
+        coverSheet.hidden = true;
+        const msg = `Запуск «${appName}» из Cover-папки`;
+        if (gridMockToast) gridMockToast.textContent = msg;
+        setAtelierHint(msg);
+      });
+      coverSheetApps.appendChild(btn);
+    });
+    coverSheet.hidden = false;
+    const msg = `Раскрыта Cover-папка: ${folder.title} (свайп вверх по иконке).`;
+    if (gridMockToast) gridMockToast.textContent = msg;
+    setAtelierHint(msg);
+  }
+
+  document.querySelectorAll('[data-cover-primary]').forEach((tile) => {
+    let downY = null;
+    tile.addEventListener('pointerdown', (e) => { downY = e.clientY; });
+    tile.addEventListener('pointerup', (e) => {
+      if (downY !== null && downY - e.clientY > 24) {
+        openCoverFolder(tile.dataset.coverId);
+        downY = null;
+        return;
+      }
+      downY = null;
+    });
+    tile.addEventListener('click', () => {
+      const primary = tile.dataset.coverPrimary;
+      const msg = `Одиночный тап по Cover-папке → мгновенный запуск «${primary}»`;
+      if (gridMockToast) gridMockToast.textContent = msg;
+      setAtelierHint(msg);
+    });
+  });
+
+  document.querySelectorAll('[data-open-folder]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openCoverFolder(btn.dataset.openFolder);
+    });
+  });
+
+  if (coverSheetClose && coverSheet) {
+    coverSheetClose.addEventListener('click', () => {
+      coverSheet.hidden = true;
+    });
+  }
+
+  document.querySelectorAll('[data-simple-app]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const app = btn.dataset.simpleApp;
+      const msg = `Запуск «${app}» с пружинным откликом`;
+      if (gridMockToast) gridMockToast.textContent = msg;
+      setAtelierHint(msg);
+    });
+  });
+
+  // 3f. Drawer Mode: #App Tags + Power Omnibox + Niagara Curved Wave Alphabet Rail
+  const MOCK_APPS = [
+    { name: 'Аудиоплеер', letter: 'А', tags: ['медиа'] },
+    { name: 'Браузер', letter: 'Б', tags: ['связь', 'инструменты'] },
+    { name: 'Видео', letter: 'В', tags: ['медиа'] },
+    { name: 'Галерея', letter: 'Г', tags: ['медиа'] },
+    { name: 'Диктофон', letter: 'Д', tags: ['работа', 'инструменты'] },
+    { name: 'Заметки', letter: 'З', tags: ['работа'] },
+    { name: 'Календарь', letter: 'К', tags: ['работа'] },
+    { name: 'Калькулятор', letter: 'К', tags: ['инструменты'] },
+    { name: 'Мессенджер TG', letter: 'М', tags: ['связь'] },
+    { name: 'Настройки', letter: 'Н', tags: ['инструменты'] },
+    { name: 'Почта', letter: 'П', tags: ['работа', 'связь'] },
+    { name: 'Студия ИИ', letter: 'С', tags: ['инструменты', 'работа'] },
+    { name: 'Терминал', letter: 'Т', tags: ['работа', 'инструменты'] },
+    { name: 'Файлы', letter: 'Ф', tags: ['инструменты'] }
+  ];
+  const WAVE_LETTERS = ['А', 'Б', 'В', 'Г', 'Д', 'З', 'К', 'М', 'Н', 'П', 'С', 'Т', 'Ф'];
+
+  const atelierOmnibox = document.getElementById('atelierOmnibox');
+  const drawerAppList = document.getElementById('drawerAppList');
+  const omniResultCard = document.getElementById('omniResultCard');
+  const mockScratchpadList = document.getElementById('mockScratchpadList');
+  const waveRail = document.getElementById('waveRail');
+  const waveLens = document.getElementById('waveLens');
+  const tagChips = Array.from(document.querySelectorAll('.dtag-chip'));
+
+  let activeDrawerTag = 'all';
+  let activeWaveLetter = null;
+
+  function appendMockScratchpad(noteText) {
+    if (!mockScratchpadList || !noteText) return;
+    const li = document.createElement('li');
+    li.textContent = noteText;
+    mockScratchpadList.prepend(li);
+    setAtelierHint(`Заметка «${noteText}» добавлена в Focus Widget Stack → Быстрый блокнот.`);
+  }
+
+  function evaluatePowerOmnibox(rawQuery) {
+    const q = (rawQuery || '').trim();
+    if (!omniResultCard) return null;
+    omniResultCard.hidden = true;
+    omniResultCard.innerHTML = '';
+    if (!q) return null;
+
+    // 1. Hex Color Inspector (#RRGGBB)
+    const hexMatch = /^#([0-9a-fA-F]{6})$/.exec(q);
+    if (hexMatch) {
+      const hex = `#${hexMatch[1].toUpperCase()}`;
+      const rgb = hexToRgb(hex);
+      const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+      const ratio = oledContrastRatio(hex).toFixed(2);
+      omniResultCard.innerHTML = `
+        <div class="omni-color-row">
+          <div class="omni-color-swatch" style="background:${hex}"></div>
+          <div>
+            <div><strong>Hex Inspector · ${hex}</strong></div>
+            <div class="fws-sub">RGB(${rgb.r}, ${rgb.g}, ${rgb.b}) · HSL(${hsl.h}°, ${hsl.s}%, ${hsl.l}%)</div>
+            <div class="fws-sub">Контраст на OLED #000: <strong>${ratio}:1</strong></div>
+          </div>
+        </div>
+      `;
+      omniResultCard.hidden = false;
+      setAtelierHint(`Power Omnibox Hex Inspector: ${hex} (контраст ${ratio}:1 на OLED).`);
+      return 'tool';
+    }
+
+    // 2. Base Converter (0xff / hex 255 / bin 42 / 0b101010)
+    const hexPref = /^0x([0-9a-fA-F]{1,8})$/i.exec(q);
+    const binPref = /^0b([01]{1,24})$/i.exec(q);
+    const hexCmd = /^hex\s+(\d{1,9})$/i.exec(q);
+    const binCmd = /^bin\s+(\d{1,9})$/i.exec(q);
+    let baseNum = null;
+    if (hexPref) baseNum = parseInt(hexPref[1], 16);
+    else if (binPref) baseNum = parseInt(binPref[1], 2);
+    else if (hexCmd) baseNum = parseInt(hexCmd[1], 10);
+    else if (binCmd) baseNum = parseInt(binCmd[1], 10);
+
+    if (baseNum !== null && Number.isFinite(baseNum)) {
+      const hexStr = `0x${baseNum.toString(16).toUpperCase()}`;
+      const binStr = `0b${baseNum.toString(2)}`;
+      omniResultCard.innerHTML = `
+        <div><strong>Конвертер систем счисления</strong></div>
+        <div class="fws-sub">DEC: <code>${baseNum}</code> · HEX: <code>${hexStr}</code> · BIN: <code>${binStr}</code></div>
+      `;
+      omniResultCard.hidden = false;
+      setAtelierHint(`Power Omnibox Base Converter: ${baseNum} = ${hexStr} = ${binStr}.`);
+      return 'tool';
+    }
+
+    // 3. Date Calculator (дата +14 / date +7 / дней до YYYY-MM-DD)
+    const dateOffset = /^(?:дата|date)\s*([+-]\s*\d{1,4})$/i.exec(q);
+    if (dateOffset) {
+      const days = parseInt(dateOffset[1].replace(/\s+/g, ''), 10);
+      const target = new Date(Date.now() + days * 86400000);
+      const formatted = target.toLocaleDateString('ru-RU', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      });
+      omniResultCard.innerHTML = `
+        <div><strong>Калькулятор дат (${days >= 0 ? '+' : ''}${days} дн.)</strong></div>
+        <div class="fws-sub">${formatted}</div>
+      `;
+      omniResultCard.hidden = false;
+      setAtelierHint(`Power Omnibox Date Calculator: ${formatted}.`);
+      return 'tool';
+    }
+
+    const daysUntil = /^дней\s+до\s+(20\d{2}-\d{2}-\d{2})$/i.exec(q);
+    if (daysUntil) {
+      const ms = Date.parse(daysUntil[1]);
+      if (Number.isFinite(ms)) {
+        const diff = Math.ceil((ms - Date.now()) / 86400000);
+        omniResultCard.innerHTML = `
+          <div><strong>До ${daysUntil[1]}</strong></div>
+          <div class="fws-sub">Осталось: <strong>${diff} дн.</strong></div>
+        `;
+        omniResultCard.hidden = false;
+        return 'tool';
+      }
+    }
+
+    // 4. Quick Note Append (+ text / заметка: text)
+    const noteMatch = /^(?:\+|заметка:)\s*(.+)$/i.exec(q);
+    if (noteMatch) {
+      const text = noteMatch[1].trim();
+      const wrap = document.createElement('div');
+      wrap.className = 'fws-pomo-row';
+      const info = document.createElement('div');
+      info.innerHTML = `<div><strong>Быстрая заметка</strong></div><div class="fws-sub"></div>`;
+      info.querySelector('.fws-sub').textContent = text;
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'fws-btn';
+      saveBtn.textContent = 'Сохранить';
+      saveBtn.addEventListener('click', () => {
+        appendMockScratchpad(text);
+        saveBtn.textContent = 'Готово';
+        switchAtelierMode('focus');
+        showFwsCard(2);
+      });
+      wrap.appendChild(info);
+      wrap.appendChild(saveBtn);
+      omniResultCard.appendChild(wrap);
+      omniResultCard.hidden = false;
+      setAtelierHint(`Нажмите «Сохранить», чтобы добавить «${text}» в блокнот Фокуса.`);
+      return 'tool';
+    }
+
+    return null;
+  }
+
+  function renderDrawerApps() {
+    if (!drawerAppList) return;
+    const raw = (atelierOmnibox?.value || '').trim();
+    const toolType = evaluatePowerOmnibox(raw);
+    const qLower = raw.toLowerCase();
+    const hashTagQuery = !toolType && qLower.startsWith('#') ? qLower.slice(1) : null;
+
+    const filtered = MOCK_APPS.filter((app) => {
+      if (activeDrawerTag !== 'all' && !app.tags.includes(activeDrawerTag)) return false;
+      if (hashTagQuery !== null) {
+        return app.tags.some((t) => t.startsWith(hashTagQuery));
+      }
+      if (!toolType && qLower) {
+        return (
+          app.name.toLowerCase().includes(qLower) ||
+          app.tags.some((t) => t.includes(qLower))
+        );
+      }
+      return true;
+    });
+
+    drawerAppList.innerHTML = '';
+    if (!filtered.length) {
+      const empty = document.createElement('div');
+      empty.className = 'fws-sub';
+      empty.style.padding = '12px 6px';
+      empty.textContent = 'Совпадений среди приложений нет.';
+      drawerAppList.appendChild(empty);
+      return;
+    }
+
+    filtered.forEach((app) => {
+      const row = document.createElement('div');
+      row.className = 'drawer-app-row';
+      if (activeWaveLetter && app.letter === activeWaveLetter) {
+        row.classList.add('is-highlighted');
+      }
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = app.name;
+      const tagSpan = document.createElement('span');
+      tagSpan.className = 'drawer-app-tag';
+      tagSpan.textContent = `#${app.tags[0]}`;
+      row.appendChild(nameSpan);
+      row.appendChild(tagSpan);
+      drawerAppList.appendChild(row);
+    });
+  }
+
+  if (atelierOmnibox) {
+    atelierOmnibox.addEventListener('input', () => {
+      activeWaveLetter = null;
+      renderDrawerApps();
+    });
+  }
+
+  document.querySelectorAll('.omni-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      if (!atelierOmnibox) return;
+      activeDrawerTag = 'all';
+      tagChips.forEach((c) => c.classList.toggle('is-active', c.dataset.tag === 'all'));
+      atelierOmnibox.value = chip.dataset.omni || '';
+      activeWaveLetter = null;
+      renderDrawerApps();
+    });
+  });
+
+  tagChips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      activeDrawerTag = chip.dataset.tag || 'all';
+      tagChips.forEach((c) => c.classList.toggle('is-active', c === chip));
+      if (atelierOmnibox && atelierOmnibox.value.startsWith('#')) {
+        atelierOmnibox.value = '';
+      }
+      activeWaveLetter = null;
+      renderDrawerApps();
+      setAtelierHint(
+        activeDrawerTag === 'all'
+          ? 'Показаны все приложения.'
+          : `Фильтр Kvaesitso #App Tags: показаны приложения с тегом #${activeDrawerTag}.`
+      );
+    });
+  });
+
+  // Build Niagara Curved Wave Alphabet Rail
+  const waveButtons = [];
+  if (waveRail) {
+    WAVE_LETTERS.forEach((letter, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wave-letter';
+      btn.textContent = letter;
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', 'false');
+      btn.addEventListener('click', () => applyWaveAtIndex(idx, true));
+      waveRail.appendChild(btn);
+      waveButtons.push(btn);
+    });
+
+    function resetWave() {
+      waveButtons.forEach((btn) => {
+        btn.style.transform = '';
+        btn.classList.remove('is-active');
+        btn.setAttribute('aria-selected', 'false');
+      });
+      if (waveLens) waveLens.classList.remove('is-visible');
+    }
+
+    function applyWaveAtIndex(centerFloat, keepBrief) {
+      const radius = 2.8;
+      const closestIdx = Math.max(0, Math.min(waveButtons.length - 1, Math.round(centerFloat)));
+      const activeLetter = WAVE_LETTERS[closestIdx];
+      activeWaveLetter = activeLetter;
+
+      waveButtons.forEach((btn, i) => {
+        const dist = Math.abs(i - centerFloat);
+        if (dist < radius) {
+          const factor = Math.cos((dist / radius) * (Math.PI / 2));
+          const tx = -(factor * 15).toFixed(1);
+          const sc = (1 + factor * 0.44).toFixed(2);
+          btn.style.transform = `translateX(${tx}px) scale(${sc})`;
+        } else {
+          btn.style.transform = '';
+        }
+        const isCurrent = i === closestIdx;
+        btn.classList.toggle('is-active', isCurrent);
+        btn.setAttribute('aria-selected', String(isCurrent));
+      });
+
+      if (waveLens) {
+        const pct = ((closestIdx + 0.5) / waveButtons.length) * 100;
+        waveLens.style.top = `${pct}%`;
+        waveLens.textContent = activeLetter;
+        waveLens.classList.add('is-visible');
+      }
+
+      renderDrawerApps();
+      setAtelierHint(`Волновой алфавит (Niagara Wave): быстрый переход к букве «${activeLetter}».`);
+
+      if (keepBrief) {
+        clearTimeout(waveRail._resetTimer);
+        waveRail._resetTimer = setTimeout(resetWave, 900);
+      }
+    }
+
+    function handleWavePointer(e) {
+      const rect = waveRail.getBoundingClientRect();
+      if (!rect.height) return;
+      const ratio = Math.max(0, Math.min(0.999, (e.clientY - rect.top) / rect.height));
+      applyWaveAtIndex(ratio * (waveButtons.length - 1), false);
+    }
+
+    waveRail.addEventListener('pointermove', handleWavePointer);
+    waveRail.addEventListener('pointerdown', handleWavePointer);
+    waveRail.addEventListener('pointerleave', resetWave);
+    waveRail.addEventListener('pointerup', () => {
+      clearTimeout(waveRail._resetTimer);
+      waveRail._resetTimer = setTimeout(resetWave, 450);
+    });
+  }
+
+  renderDrawerApps();
+
+  // --- 4. Web Neural Extension Studio (1:1 compatible with BlackExtensionPack v1) ---
   const promptEl = document.getElementById('studioPrompt');
   const accentPicker = document.getElementById('accentPicker');
   const accentHexInput = document.getElementById('accentHexInput');
@@ -73,11 +717,6 @@
     THEME_BLUEPRINT: 'Дизайн-профиль'
   };
 
-  function normalizeHex(raw) {
-    const m = /^#?([0-9a-fA-F]{6})$/.exec((raw || '').trim());
-    return m ? `#${m[1].toUpperCase()}` : null;
-  }
-
   function hasAny(str, words) {
     return words.some((w) => str.includes(w));
   }
@@ -90,7 +729,7 @@
     const nums = (prompt.match(/\b\d{1,5}\b/g) || []).map((n) => parseInt(n, 10));
     const slug = `web_${Math.abs(prompt.split('').reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) | 0, 7)) % 99999}`;
 
-    if (hasAny(lower, ['тема', 'стиль', 'киберпанк', 'матрица', 'неон', 'theme'])) {
+    if (hasAny(lower, ['тема', 'стиль', 'кибер', 'матрица', 'неон', 'theme'])) {
       const mat = hasAny(lower, ['стекло', 'блюр', 'liquid', 'glass'])
         ? 'LIQUID_FROSTED_GLASS'
         : hasAny(lower, ['обои', 'smoked'])
@@ -100,7 +739,7 @@
       const corner = hasAny(lower, ['круг']) ? 50 : hasAny(lower, ['квадрат', 'кибер', 'техно']) ? 16 : 26;
       return {
         id: slug,
-        title: prompt.replace(/#[0-9a-fA-F]{6}/g, '').trim().slice(0, 36) || 'Авторская тема',
+        title: prompt.replace(/#[0-9a-fA-F]{6}/g, '').trim().slice(0, 38) || 'Авторская тема',
         subtitle: `${mat} · ${clock} · ${accentHex}`,
         kind: 'THEME_BLUEPRINT',
         enabled: true,
@@ -158,15 +797,56 @@
       };
     }
 
-    if (hasAny(lower, ['команд', 'поиск', 'ндс', 'формул', 'ютуб', 'youtube', 'github', 'гх', 'перевод'])) {
-      if (hasAny(lower, ['ндс', 'формул', 'налог', 'курс'])) {
+    if (hasAny(lower, ['панель', 'макро', 'хаб', 'тег', 'hub', 'macro'])) {
+      const afterColon = prompt.includes(':') ? prompt.split(':').slice(1).join(':') : '';
+      const rawLabels = afterColon
+        ? afterColon.replace(/#[0-9a-fA-F]{6}/g, '').split(/[,;\n]/).map((s) => s.trim()).filter(Boolean).slice(0, 4)
+        : ['Работа', 'GitHub', 'Фонарик', 'Дзен'];
+      const buttons = rawLabels.map((lbl) => {
+        const l = lbl.toLowerCase();
+        if (l.includes('фонар')) return { label: lbl, actionType: 'TOGGLE_TORCH', actionTarget: '' };
+        if (l.includes('дзен') || l.includes('zen')) return { label: lbl, actionType: 'TOGGLE_ZEN', actionTarget: '' };
+        if (l.includes('github') || l.includes('гитхаб')) {
+          return { label: lbl, actionType: 'OPEN_URL', actionTarget: 'https://github.com' };
+        }
+        return { label: lbl.startsWith('#') ? lbl : `#${lbl}`, actionType: 'OPEN_DRAWER_SEARCH', actionTarget: `#${l.replace(/^#/, '')}` };
+      });
+      return {
+        id: slug,
+        title: 'Quick Tag Hub',
+        subtitle: `${buttons.length} быстрых действий в 1 тап`,
+        kind: 'MICRO_WIDGET',
+        enabled: true,
+        pinnedToFocus: pinFocus,
+        accentHex,
+        config: { archetype: 'QUICK_MACRO_PANEL', buttons }
+      };
+    }
+
+    if (hasAny(lower, ['прогресс дня', 'день с', 'day progress'])) {
+      const startHour = nums.find((n) => n >= 0 && n <= 23) ?? 7;
+      const endHour = nums.filter((n) => n >= 0 && n <= 23)[1] ?? 23;
+      return {
+        id: slug,
+        title: 'Прогресс дня',
+        subtitle: `Активное окно ${startHour}:00–${endHour}:00`,
+        kind: 'MICRO_WIDGET',
+        enabled: true,
+        pinnedToFocus: pinFocus,
+        accentHex,
+        config: { archetype: 'DAY_PROGRESS', startHour, endHour, showWeek: true }
+      };
+    }
+
+    if (hasAny(lower, ['команд', 'поиск', 'ндс', 'формул', 'ютуб', 'youtube', 'github', 'гх'])) {
+      if (hasAny(lower, ['ндс', 'формул', 'налог'])) {
         const floatMatch = /\d+(?:[.,]\d+)?/.exec(prompt);
         const mult = lower.includes('ндс') ? 1.2 : floatMatch ? parseFloat(floatMatch[0].replace(',', '.')) : 1.2;
         const trig = lower.includes('ндс') ? 'ндс' : 'расчет';
         return {
           id: slug,
           title: `Команда «${trig}»`,
-          subtitle: `Введи «${trig} 5000» в поиске App Drawer`,
+          subtitle: `Введите «${trig} 5000» в поиске App Drawer`,
           kind: 'OMNIBOX_COMMAND',
           enabled: true,
           pinnedToFocus: false,
@@ -191,7 +871,7 @@
       return {
         id: slug,
         title: `Поиск «${trigger}»`,
-        subtitle: `Быстрый переход по команде «${trigger} запрос»`,
+        subtitle: `Переход по команде «${trigger} запрос»`,
         kind: 'OMNIBOX_COMMAND',
         enabled: true,
         pinnedToFocus: false,
@@ -203,11 +883,11 @@
     if (hasAny(lower, ['чеклист', 'список', 'задач', 'дел', 'todo'])) {
       const afterColon = prompt.includes(':') ? prompt.split(':').slice(1).join(':') : '';
       const items = afterColon
-        ? afterColon.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean).slice(0, 6)
-        : ['Главный фокус дня', 'Вода и разминка', 'Чтение 20 минут'];
+        ? afterColon.replace(/#[0-9a-fA-F]{6}/g, '').split(/[,;\n]/).map((s) => s.trim()).filter(Boolean).slice(0, 6)
+        : ['Код 90 минут', 'Тренировка', 'Чтение 20 мин', 'Вода 8 стак.'];
       return {
         id: slug,
-        title: (prompt.split(':')[0] || 'Чеклист дня').trim().slice(0, 36),
+        title: (prompt.split(':')[0] || 'Чеклист дня').replace(/#[0-9a-fA-F]{6}/g, '').trim().slice(0, 36),
         subtitle: `${items.length} пунктов · отметка в 1 тап`,
         kind: 'MICRO_WIDGET',
         enabled: true,
@@ -217,10 +897,10 @@
       };
     }
 
-    if (hasAny(lower, ['счётчик', 'счетчик', 'вода', 'воды', 'стакан', 'отжиман', 'привыч', 'трекер', 'habit'])) {
+    if (hasAny(lower, ['счётчик', 'счетчик', 'вода', 'воды', 'стакан', 'привыч', 'трекер', 'habit'])) {
       const goal = nums.find((n) => n >= 1 && n <= 100000) ?? 8;
       const step = nums[1] && nums[1] >= 1 ? nums[1] : 1;
-      const unit = hasAny(lower, ['стакан', 'вод']) ? 'стак.' : lower.includes('отжиман') ? 'повт.' : 'раз';
+      const unit = hasAny(lower, ['стакан', 'вод']) ? 'стак.' : 'раз';
       return {
         id: slug,
         title: lower.includes('вод') ? 'Гидратация' : 'Трекер цели',
@@ -236,20 +916,18 @@
     if (hasAny(lower, ['отсчёт', 'отсчет', 'дедлайн', 'новый год', '202'])) {
       const dm = /(20\d{2}-\d{2}-\d{2})/.exec(prompt);
       const targetDate = dm ? dm[1] : '2027-01-01';
-      const eventLabel = lower.includes('новый год') ? 'До Нового года' : 'Обратный отсчёт';
       return {
         id: slug,
-        title: eventLabel,
+        title: 'Обратный отсчёт',
         subtitle: `Целевая дата: ${targetDate}`,
         kind: 'MICRO_WIDGET',
         enabled: true,
         pinnedToFocus: pinFocus,
         accentHex,
-        config: { archetype: 'COUNTDOWN_DEADLINE', targetDate, eventLabel }
+        config: { archetype: 'COUNTDOWN_DEADLINE', targetDate, eventLabel: 'Обратный отсчёт' }
       };
     }
 
-    // Default: Pomodoro Focus Timer
     const durationMin = Math.min(240, Math.max(1, nums.find((n) => n >= 1 && n <= 240) ?? 25));
     return {
       id: slug,
@@ -263,7 +941,7 @@
     };
   }
 
-  function renderPreview(ext) {
+  function renderStudioPreview(ext) {
     if (previewTimerId) {
       clearInterval(previewTimerId);
       previewTimerId = null;
@@ -284,7 +962,7 @@
             <div class="lw-title"></div>
             <div class="lw-sub"></div>
           </div>
-          <span class="lw-btn lw-btn-accent" style="background:${accent}">Активно</span>
+          <span class="lw-btn lw-btn-accent" style="background:${accent}">Готов</span>
         </div>
       `;
       box.querySelector('.lw-title').textContent = ext.title;
@@ -364,6 +1042,34 @@
       return;
     }
 
+    if (cfg.archetype === 'QUICK_MACRO_PANEL') {
+      const wrap = document.createElement('div');
+      const titleEl = document.createElement('div');
+      titleEl.className = 'lw-title';
+      titleEl.textContent = ext.title;
+      const subEl = document.createElement('div');
+      subEl.className = 'lw-sub';
+      subEl.textContent = ext.subtitle;
+      const grid = document.createElement('div');
+      grid.className = 'lw-macro-grid';
+      (cfg.buttons || []).forEach((b) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'lw-btn';
+        btn.style.borderColor = accent;
+        btn.textContent = b.label;
+        btn.addEventListener('click', () => {
+          subEl.textContent = `Действие: ${b.actionType}${b.actionTarget ? ` (${b.actionTarget})` : ''}`;
+        });
+        grid.appendChild(btn);
+      });
+      wrap.appendChild(titleEl);
+      wrap.appendChild(subEl);
+      wrap.appendChild(grid);
+      previewCard.appendChild(wrap);
+      return;
+    }
+
     if (cfg.archetype === 'HABIT_COUNTER') {
       let count = 2;
       const wrap = document.createElement('div');
@@ -433,7 +1139,29 @@
       return;
     }
 
-    // Countdown / Day Progress
+    if (cfg.archetype === 'DAY_PROGRESS') {
+      const now = new Date();
+      const curH = now.getHours() + now.getMinutes() / 60;
+      const span = Math.max(1, cfg.endHour - cfg.startHour);
+      const pct = Math.max(0, Math.min(100, Math.round(((curH - cfg.startHour) / span) * 100)));
+      const box = document.createElement('div');
+      box.innerHTML = `
+        <div class="lw-row">
+          <div>
+            <div class="lw-title"></div>
+            <div class="lw-sub"></div>
+          </div>
+          <span class="lw-mono" style="color:${accent}">${pct}%</span>
+        </div>
+        <div class="lw-bar-track"><div class="lw-bar-fill" style="width:${pct}%;background:${accent}"></div></div>
+      `;
+      box.querySelector('.lw-title').textContent = ext.title;
+      box.querySelector('.lw-sub').textContent = ext.subtitle;
+      previewCard.appendChild(box);
+      return;
+    }
+
+    // Countdown
     const targetMs = Date.parse(cfg.targetDate || '2027-01-01');
     const days = Number.isFinite(targetMs) ? Math.max(0, Math.floor((targetMs - Date.now()) / 86400000)) : 30;
     const box = document.createElement('div');
@@ -452,7 +1180,7 @@
   }
 
   function rebuildStudio() {
-    const hex = normalizeHex(accentHexInput?.value) || accentPicker?.value || '#34D399';
+    const hex = normalizeHex(accentHexInput?.value) || accentPicker?.value || '#38BDF8';
     const ext = synthesizeExtension(promptEl?.value, hex, Boolean(pinFocusToggle?.checked));
     currentPack = {
       schemaVersion: 1,
@@ -462,11 +1190,11 @@
     if (jsonOutput) {
       jsonOutput.textContent = JSON.stringify(currentPack, null, 2);
     }
-    renderPreview(ext);
+    renderStudioPreview(ext);
   }
 
   if (promptEl) {
-    promptEl.value = 'Таймер Помодоро 35 минут с акцентом #34D399';
+    promptEl.value = 'Таймер Помодоро 25 минут с акцентом #38BDF8';
     promptEl.addEventListener('input', () => {
       const found = /#[0-9a-fA-F]{6}/.exec(promptEl.value);
       if (found && accentPicker && accentHexInput) {
@@ -496,9 +1224,11 @@
     pinFocusToggle.addEventListener('change', rebuildStudio);
   }
 
-  document.querySelectorAll('.preset-chip').forEach((chip) => {
+  const presetChips = Array.from(document.querySelectorAll('.preset-chip'));
+  presetChips.forEach((chip) => {
     chip.addEventListener('click', () => {
       if (!promptEl) return;
+      presetChips.forEach((c) => c.classList.toggle('is-selected', c === chip));
       promptEl.value = chip.dataset.prompt || '';
       const found = /#[0-9a-fA-F]{6}/.exec(promptEl.value);
       if (found && accentPicker && accentHexInput) {
@@ -519,9 +1249,9 @@
       const text = JSON.stringify(currentPack, null, 2);
       try {
         await navigator.clipboard.writeText(text);
-        if (studioStatus) studioStatus.textContent = 'JSON скопирован! Открой Black Launcher → ИИ-Студия → Импорт JSON от ИИ.';
+        if (studioStatus) studioStatus.textContent = 'JSON скопирован! Откройте Black Launcher → ИИ-Студия → Импорт JSON.';
       } catch (_) {
-        if (studioStatus) studioStatus.textContent = 'Скопируй JSON из окна кода выше.';
+        if (studioStatus) studioStatus.textContent = 'Скопируйте JSON вручную из окна выше.';
       }
     });
   }
@@ -539,14 +1269,14 @@
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      if (studioStatus) studioStatus.textContent = 'Файл .blackext.json сохранён на устройство.';
+      if (studioStatus) studioStatus.textContent = `Файл ${currentPack.extensions[0].id}.blackext.json сохранён.`;
     });
   }
 
   const copyAiPromptBtn = document.getElementById('copyAiPromptBtn');
   if (copyAiPromptBtn) {
     copyAiPromptBtn.addEventListener('click', async () => {
-      const req = (promptEl?.value || '').trim() || 'Создай 2 полезных виджета для фокуса и команду поиска';
+      const req = (promptEl?.value || '').trim() || 'Создай виджет для фокуса и команду поиска';
       const llmPrompt = [
         'Ты — генератор модулей для Android-лаунчера Black Launcher (формат BlackExtensionPack v1).',
         'Ответь ТОЛЬКО валидным JSON без лишнего текста строго по схеме:',
@@ -556,7 +1286,7 @@
       ].join('\n');
       try {
         await navigator.clipboard.writeText(llmPrompt);
-        if (studioStatus) studioStatus.textContent = 'Промпт для ChatGPT / Gemini / Claude скопирован! Вставь ответ нейросети в ИИ-Студию Black Launcher.';
+        if (studioStatus) studioStatus.textContent = 'Промпт для ChatGPT / Gemini / Claude скопирован! Вставьте ответ нейросети в ИИ-Студию Black Launcher.';
       } catch (_) {
         if (studioStatus) studioStatus.textContent = 'Не удалось получить доступ к буферу обмена.';
       }

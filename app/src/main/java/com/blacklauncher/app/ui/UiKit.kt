@@ -110,6 +110,86 @@ object UiKit {
         return out
     }
 
+    /**
+     * Smart Launcher-style Cover Folder preview: renders the 1st member app's crisp icon
+     * with a subtle miniature layered-corner folder badge in the bottom-right corner.
+     */
+    fun composeCoverFolderIcon(
+        sizePx: Int,
+        shape: IconShape,
+        primaryBitmap: Bitmap?,
+        accentColor: Int,
+        cornerPercent: Int = IconMasker.defaultCornerFor(shape)
+    ): Bitmap {
+        val target = sizePx.coerceIn(64, 168)
+        val out = Bitmap.createBitmap(target, target, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val iconInset = (target * 0.04f)
+        val iconSize = target - iconInset * 2f
+
+        // 1. Primary app icon clipped cleanly to active Monarch shape
+        val path = IconMasker.buildMonarchPath(iconSize, cornerPercent)
+        val save = canvas.save()
+        canvas.translate(iconInset, iconInset)
+        canvas.clipPath(path)
+        if (primaryBitmap != null) {
+            val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(primaryBitmap, null, Rect(0, 0, iconSize.toInt(), iconSize.toInt()), imgPaint)
+        } else {
+            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(225, 24, 26, 36) }
+            canvas.drawRect(0f, 0f, iconSize, iconSize, bg)
+        }
+        canvas.restoreToCount(save)
+
+        // 2. Miniature layered-corner badge in bottom-right corner indicating Cover Folder
+        val badgeSize = target * 0.30f
+        val bx = target - badgeSize - target * 0.02f
+        val by = target - badgeSize - target * 0.02f
+        val rad = badgeSize * 0.30f
+
+        // Back shadow layer slightly offset up-left for stacked-folder depth
+        val backPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(215, 10, 11, 16)
+        }
+        val backOffset = badgeSize * 0.14f
+        canvas.drawRoundRect(
+            bx - backOffset,
+            by - backOffset,
+            bx + badgeSize - backOffset,
+            by + badgeSize - backOffset,
+            rad,
+            rad,
+            backPaint
+        )
+
+        val frontFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(245, 16, 18, 26)
+        }
+        val frontStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = (target * 0.022f).coerceAtLeast(1.5f)
+            color = accentColor
+        }
+        canvas.drawRoundRect(bx, by, bx + badgeSize, by + badgeSize, rad, rad, frontFill)
+        canvas.drawRoundRect(bx, by, bx + badgeSize, by + badgeSize, rad, rad, frontStroke)
+
+        // 2x2 miniature dots inside badge
+        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(235, 244, 244, 246)
+        }
+        val dotR = (badgeSize * 0.10f).coerceAtLeast(1.2f)
+        val c1 = bx + badgeSize * 0.35f
+        val c2 = bx + badgeSize * 0.65f
+        val r1 = by + badgeSize * 0.35f
+        val r2 = by + badgeSize * 0.65f
+        canvas.drawCircle(c1, r1, dotR, dotPaint)
+        canvas.drawCircle(c2, r1, dotR, dotPaint)
+        canvas.drawCircle(c1, r2, dotR, dotPaint)
+        canvas.drawCircle(c2, r2, dotR, dotPaint)
+
+        return out
+    }
+
     fun bindBadge(badge: TextView, count: Int, numbered: Boolean, accentColor: Int) {
         if (count <= 0) {
             badge.visibility = View.GONE

@@ -107,7 +107,14 @@ data class LauncherPrefs(
     val extraDesktopPages: Int = 0,
     val defaultBannerDismissed: Boolean = false,
     val vaultPinSalt: String? = null,
-    val vaultPinHash: String? = null
+    val vaultPinHash: String? = null,
+    val adaptiveWallpaperAccent: Boolean = false,
+    val inlineFocusNotifications: Boolean = true,
+    val springMicroPress: Boolean = true,
+    val staggeredEntrances: Boolean = true,
+    val waveAlphabetRail: Boolean = true,
+    val widgetStackEnabled: Boolean = true,
+    val quickScratchpadNote: String = ""
 ) {
     val hasVaultPin: Boolean
         get() = !vaultPinSalt.isNullOrEmpty() && !vaultPinHash.isNullOrEmpty()
@@ -155,6 +162,12 @@ class PrefsStore(context: Context) {
         }
         val legacyDoubleTapLock = sp.getBoolean(KEY_DOUBLE_TAP_LOCK, true)
         val fallbackDoubleTap = if (legacyDoubleTapLock) DoubleTapAction.LOCK_SCREEN else DoubleTapAction.NONE
+        val loadedQuickNote = sp.getString(KEY_QUICK_NOTE_TEXT, "") ?: ""
+        val loadedScratchpad = if (sp.contains(KEY_QUICK_SCRATCHPAD_NOTE)) {
+            sp.getString(KEY_QUICK_SCRATCHPAD_NOTE, "") ?: ""
+        } else {
+            loadedQuickNote
+        }
 
         return LauncherPrefs(
             homeMode = enumOrDefault(sp.getString(KEY_HOME_MODE, null), HomeMode.HYBRID),
@@ -198,7 +211,7 @@ class PrefsStore(context: Context) {
             showClockHeader = sp.getBoolean(KEY_SHOW_CLOCK, true),
             showStealthCapsule = sp.getBoolean(KEY_SHOW_CAPSULE, true),
             showQuickNote = sp.getBoolean(KEY_SHOW_QUICK_NOTE, true),
-            quickNoteText = sp.getString(KEY_QUICK_NOTE_TEXT, "") ?: "",
+            quickNoteText = loadedQuickNote,
             showMediaBar = sp.getBoolean(KEY_SHOW_MEDIA_BAR, true),
             showFocusSearch = sp.getBoolean(KEY_SHOW_FOCUS_SEARCH, true),
             showDock = sp.getBoolean(KEY_SHOW_DOCK, true),
@@ -208,7 +221,14 @@ class PrefsStore(context: Context) {
             extraDesktopPages = sp.getInt(KEY_EXTRA_PAGES, 0).coerceIn(0, 6),
             defaultBannerDismissed = sp.getBoolean(KEY_BANNER_DISMISSED, false),
             vaultPinSalt = sp.getString(KEY_VAULT_SALT, null),
-            vaultPinHash = sp.getString(KEY_VAULT_HASH, null)
+            vaultPinHash = sp.getString(KEY_VAULT_HASH, null),
+            adaptiveWallpaperAccent = sp.getBoolean(KEY_ADAPTIVE_WALLPAPER_ACCENT, false),
+            inlineFocusNotifications = sp.getBoolean(KEY_INLINE_FOCUS_NOTIFICATIONS, true),
+            springMicroPress = sp.getBoolean(KEY_SPRING_MICRO_PRESS, true),
+            staggeredEntrances = sp.getBoolean(KEY_STAGGERED_ENTRANCES, true),
+            waveAlphabetRail = sp.getBoolean(KEY_WAVE_ALPHABET_RAIL, true),
+            widgetStackEnabled = sp.getBoolean(KEY_WIDGET_STACK_ENABLED, true),
+            quickScratchpadNote = loadedScratchpad
         )
     }
 
@@ -272,6 +292,13 @@ class PrefsStore(context: Context) {
             .putBoolean(KEY_BANNER_DISMISSED, prefs.defaultBannerDismissed)
             .putString(KEY_VAULT_SALT, prefs.vaultPinSalt)
             .putString(KEY_VAULT_HASH, prefs.vaultPinHash)
+            .putBoolean(KEY_ADAPTIVE_WALLPAPER_ACCENT, prefs.adaptiveWallpaperAccent)
+            .putBoolean(KEY_INLINE_FOCUS_NOTIFICATIONS, prefs.inlineFocusNotifications)
+            .putBoolean(KEY_SPRING_MICRO_PRESS, prefs.springMicroPress)
+            .putBoolean(KEY_STAGGERED_ENTRANCES, prefs.staggeredEntrances)
+            .putBoolean(KEY_WAVE_ALPHABET_RAIL, prefs.waveAlphabetRail)
+            .putBoolean(KEY_WIDGET_STACK_ENABLED, prefs.widgetStackEnabled)
+            .putString(KEY_QUICK_SCRATCHPAD_NOTE, prefs.quickScratchpadNote)
             .apply()
     }
 
@@ -352,6 +379,13 @@ class PrefsStore(context: Context) {
         private const val KEY_BANNER_DISMISSED = "banner_dismissed"
         private const val KEY_VAULT_SALT = "vault_salt"
         private const val KEY_VAULT_HASH = "vault_hash"
+        private const val KEY_ADAPTIVE_WALLPAPER_ACCENT = "adaptive_wallpaper_accent"
+        private const val KEY_INLINE_FOCUS_NOTIFICATIONS = "inline_focus_notifications"
+        private const val KEY_SPRING_MICRO_PRESS = "spring_micro_press"
+        private const val KEY_STAGGERED_ENTRANCES = "staggered_entrances"
+        private const val KEY_WAVE_ALPHABET_RAIL = "wave_alphabet_rail"
+        private const val KEY_WIDGET_STACK_ENABLED = "widget_stack_enabled"
+        private const val KEY_QUICK_SCRATCHPAD_NOTE = "quick_scratchpad_note"
         private const val KEY_SEEDED = "initial_seeded_v1"
         private const val KEY_NEURAL_SEEDED = "neural_seeded_v4"
     }

@@ -201,4 +201,117 @@ class BackupAndPinTest {
         assertTrue(LauncherPrefs(surfaceMaterial = SurfaceMaterial.SMOKED_GLASS, wallpaperMode = WallpaperMode.TRUE_OLED_BLACK).usesSystemWallpaper)
         assertTrue(LauncherPrefs(surfaceMaterial = SurfaceMaterial.LIQUID_FROSTED_GLASS, wallpaperMode = WallpaperMode.TRUE_OLED_BLACK).usesSystemWallpaper)
     }
+
+    @Test
+    fun backupV5RoundTrip_preservesCoverFoldersAppTagsAndV5Prefs() {
+        val tgKey = ComponentKey("org.telegram.messenger", "org.telegram.ui.LaunchActivity", 0L)
+        val camKey = ComponentKey("com.android.camera", "com.android.camera.Camera", 0L)
+
+        val payload = BackupPayload(
+            prefs = LauncherPrefs(
+                adaptiveWallpaperAccent = true,
+                inlineFocusNotifications = false,
+                springMicroPress = false,
+                staggeredEntrances = false,
+                waveAlphabetRail = false,
+                widgetStackEnabled = false,
+                quickScratchpadNote = "Купить молоко\nПозвонить в офис"
+            ),
+            overrides = emptyList(),
+            homeItems = listOf(
+                HomeItem.Folder(
+                    id = 10,
+                    page = 1,
+                    cellX = 0,
+                    cellY = 1,
+                    isDock = false,
+                    title = "Связь",
+                    members = listOf(tgKey, camKey),
+                    isCoverFolder = true
+                ),
+                HomeItem.Folder(
+                    id = 11,
+                    page = 1,
+                    cellX = 1,
+                    cellY = 1,
+                    isDock = false,
+                    title = "Обычная",
+                    members = listOf(camKey),
+                    isCoverFolder = false
+                )
+            ),
+            appTags = mapOf(
+                tgKey.componentShortKey() to setOf("работа", "связь"),
+                camKey.flatten() to setOf("#Фото", "инструменты")
+            )
+        )
+
+        assertEquals(5, payload.schemaVersion)
+        val json = BackupSerializer.toJson(payload)
+        val restored = BackupSerializer.fromJson(json)
+
+        assertEquals(5, restored.schemaVersion)
+        assertTrue(restored.prefs.adaptiveWallpaperAccent)
+        assertFalse(restored.prefs.inlineFocusNotifications)
+        assertFalse(restored.prefs.springMicroPress)
+        assertFalse(restored.prefs.staggeredEntrances)
+        assertFalse(restored.prefs.waveAlphabetRail)
+        assertFalse(restored.prefs.widgetStackEnabled)
+        assertEquals("Купить молоко\nПозвонить в офис", restored.prefs.quickScratchpadNote)
+
+        val coverFolder = restored.homeItems[0] as HomeItem.Folder
+        assertTrue(coverFolder.isCoverFolder)
+        assertEquals("Связь", coverFolder.title)
+
+        val regularFolder = restored.homeItems[1] as HomeItem.Folder
+        assertFalse(regularFolder.isCoverFolder)
+
+        assertEquals(setOf("работа", "связь"), restored.appTags[tgKey.componentShortKey()])
+        assertEquals(setOf("инструменты", "фото"), restored.appTags[camKey.componentShortKey()])
+    }
+
+    @Test
+    fun backupV4BackwardCompatibility_loadsCleanlyWithV5Defaults() {
+        val v4Json = """
+            {
+              "schemaVersion": 4,
+              "app": "BlackLauncher",
+              "prefs": {
+                "homeMode": "HYBRID",
+                "gridCols": 5,
+                "quickNoteText": "Заметка из v4"
+              },
+              "overrides": [],
+              "homeItems": [
+                {
+                  "type": "FOLDER",
+                  "page": 1,
+                  "cellX": 0,
+                  "cellY": 0,
+                  "isDock": false,
+                  "title": "Старая папка",
+                  "members": ["org.telegram.messenger/org.telegram.ui.LaunchActivity#0"]
+                }
+              ],
+              "neuralExtensions": []
+            }
+        """.trimIndent()
+
+        val restored = BackupSerializer.fromJson(v4Json)
+        assertEquals(4, restored.schemaVersion)
+        assertEquals(5, restored.prefs.gridCols)
+        assertFalse(restored.prefs.adaptiveWallpaperAccent)
+        assertTrue(restored.prefs.inlineFocusNotifications)
+        assertTrue(restored.prefs.springMicroPress)
+        assertTrue(restored.prefs.staggeredEntrances)
+        assertTrue(restored.prefs.waveAlphabetRail)
+        assertTrue(restored.prefs.widgetStackEnabled)
+        assertEquals("Заметка из v4", restored.prefs.quickNoteText)
+        assertEquals("Заметка из v4", restored.prefs.quickScratchpadNote)
+        assertTrue(restored.appTags.isEmpty())
+
+        val folder = restored.homeItems.single() as HomeItem.Folder
+        assertFalse(folder.isCoverFolder)
+        assertEquals("Старая папка", folder.title)
+    }
 }

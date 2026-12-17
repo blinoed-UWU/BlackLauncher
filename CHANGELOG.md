@@ -1,5 +1,32 @@
 # Changelog
 
+## v5.0.0 — Apex Flagship Edition (2026-12-17)
+- **Эргономика и UX нового поколения (Niagara / Smart Launcher 6 / Kvaesitso / VoidLauncher):**
+  - **Волновой алфавит (`AlphabetIndexRailView`):** плавная косинусная волна букв вдоль пальца с акцентным увеличением и плавающей OLED-лупой предпросмотра (`0` аллокаций в `onDraw()`; автоматически упрощается в `ULTRA_LIGHT`).
+  - **Встроенные превью уведомлений на Фокус-экране (`FocusPageView`):** живой сниппет последнего уведомления и бейдж непрочитанных прямо в пилюлях избранных приложений + свайп вправо для открытия быстрого меню.
+  - **Перелистываемый стек виджетов (`FocusWidgetStackView`):** горизонтальная колода карточек на Фокус-экране с индикаторами — *Live Glance & Telemetry* (заряд, свободная ОЗУ, профиль Auto-Tune), *Системный / ИИ-виджет*, *Быстрый блокнот* и *Мини-плеер*.
+  - **Cover-папки (`HomeItem.Folder.isCoverFolder`):** одиночный тап запускает главное приложение папки, свайп вверх или контекстное меню раскрывают всю папку; переключение режима доступно прямо из `AnchoredIconPopup`.
+  - **`#Теги приложений` и Power Omnibox (`AppSearchEngine`, `QuickCommandEngine`):**
+    - Пользовательские теги в SQLite v4 с чипами быстрой фильтрации в App Drawer и поиском по `#тегу`.
+    - **Hex Color Inspector:** ввод `#RRGGBB` показывает RGB, HSL, контраст на OLED `#000000` и живой цветовой свотч.
+    - **Base Converter:** мгновенный перевод `0xff`, `hex 255`, `bin 42`, `0b101010` между DEC/HEX/BIN.
+    - **Date Calculator:** расчёт дат (`дата +14`, `date +7`) и обратный отсчёт (`дней до 2027-01-01`).
+    - **Quick Note Append:** `+ текст` или `заметка: текст` мгновенно добавляет запись в блокнот Фокус-экрана.
+  - **Адаптивный акцент из обоев (`AdaptivePaletteExtractor`):** офлайн-извлечение цвета через `WallpaperManager.getWallpaperColors` (API 27+, без доступа к хранилищу) с алгоритмом `boostForOledContrast` (контраст ≥ 4.5:1 на чёрном OLED).
+- **Физика движения и визуальная полировка:**
+  - **`TactileSpringHelper`:** упругий пружинный отклик нажатия (`SpringAnimation`) и композитный GPU-каскад появления (`translationY` + `alpha`) с автоматическим обходом в `ULTRA_LIGHT` и системном `Reduced Motion`.
+  - **Specular Glass Rim и пул 3 волн касания (`GlassStyleHelper`, `LiquidRippleOverlayView`):** верхний 1dp-блик на `Smoked Glass` / `Liquid Frosted Glass` и предвыделенный пул из 3 одновременных touch-ripple без аллокаций в `onDraw()`.
+- **Данные, хранение и совместимость:**
+  - Безопасная миграция **SQLite WAL v3 → v4** (`home_items.is_cover` + таблица `app_tags` с индексом).
+  - Формат резервных копий **BackupSerializer v5** с полной обратной совместимостью с JSON-бэкапами v1–v4.
+- **GitHub-инфраструктура, CI и веб-сайт:**
+  - Новый [SECURITY.md](SECURITY.md), структурированные формы Issue (`bug_report.yml`, `feature_request.yml`) и шаблон PR с чеклистом приватности и 2 ГБ ОЗУ.
+  - Обновлённый CI **Privacy & APK Size Gate** (проверка `aapt2 dump permissions`, контроль веса APK и сводка в GitHub Step Summary).
+  - Флагманский веб-сайт (`docs/`) с **интерактивным Live Phone Atelier** (переключение OLED/Glass, палитр, Фокуса, Cover-папок, Wave-алфавита и Power Omnibox в браузере), таблицей сравнения и обновлённой Web ИИ-Студией.
+- **Верификация релиза v5.0.0:**
+  - Подписанный Release APK (`BlackLauncher-v5.0.0-release.apk`): **1021.0 КБ** (`0.997 МБ`, `1 045 501` байт), `SHA-256`: `986f1a08afb06c56f8592515bf331145a62f576fefe0882eabc816b45c018e77`.
+  - **37 / 37** юнит-тестов JUnit4 (9 наборов), `lintVitalRelease`, `aapt2 dump permissions` (0 `INTERNET`, 0 `CAMERA`) и `apksigner verify` (v2) — все проверки пройдены.
+
 ## v4.0.0 — Neural & Atelier Edition (2026-12-16)
 - **Black Neural Studio (`com.blacklauncher.app.neural.*`):**
   - Встроенный офлайн ИИ-композитор (`LocalNeuralComposer`) для создания функций по текстовому описанию на русском и английском языках (<5 мс, без сети).

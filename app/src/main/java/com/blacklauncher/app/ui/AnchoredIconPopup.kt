@@ -76,7 +76,7 @@ class AnchoredIconPopup(
             elevation = UiKit.dp(ctx, 14f).toFloat()
         }
 
-        // Title + Category
+        // Title + Current #Tags badge
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -91,6 +91,17 @@ class AnchoredIconPopup(
             ellipsize = TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
+        val existingTags = repo.getTagsForApp(app.key)
+        if (existingTags.isNotEmpty()) {
+            header.addView(TextView(ctx).apply {
+                text = existingTags.take(2).joinToString(" ") { "#$it" }
+                textSize = 10.5f
+                setTextColor(accent)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(UiKit.dp(ctx, 6f), 0, 0, 0)
+            })
+        }
         card.addView(header)
 
         // Quick Action Icon Strip (★, ✏, 🔒, ℹ, ✕/🗑)
@@ -189,6 +200,34 @@ class AnchoredIconPopup(
             }
         }
         card.addView(actionStrip)
+
+        // Kvaesitso-style #Tags quick action row
+        val tagsLabel = if (existingTags.isEmpty()) {
+            "Теги (#) · Назначить"
+        } else {
+            "Теги (#) · ${existingTags.joinToString(" ") { "#$it" }}"
+        }
+        val tagsRow = TextView(ctx).apply {
+            text = tagsLabel
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(accent)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            val ph = UiKit.dp(ctx, 10f)
+            val pv = UiKit.dp(ctx, 8f)
+            setPadding(ph, pv, ph, pv)
+            background = UiKit.rippleRounded(UiKit.COLOR_PILL, UiKit.dp(ctx, 10f).toFloat(), UiKit.COLOR_BORDER, 1)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = UiKit.dp(ctx, 6f) }
+            setOnClickListener {
+                dismiss()
+                FolderAndActionDialogs.showAppTagsDialog(ctx, repo, app)
+            }
+        }
+        card.addView(tagsRow)
 
         // Live Notification Preview (when active notifications exist for this app)
         if (prefs.effectiveShowDots && app.badgeCount > 0 && !app.notificationPreview.isNullOrBlank()) {
@@ -294,6 +333,119 @@ class AnchoredIconPopup(
             quickRow.addView(toHome)
             quickRow.addView(toDock)
             card.addView(quickRow)
+        }
+
+        positionAndShowCard(ctx, scrim, card, anchorRect)
+    }
+
+    /**
+     * Anchored Folder contextual popup with Smart Launcher Cover Folder toggle.
+     */
+    fun showForFolder(
+        anchorView: View,
+        folder: HomeItem.Folder,
+        onOpenFolder: () -> Unit
+    ) {
+        dismiss()
+        val ctx = rootFrame.context
+        val prefs = repo.prefs.value
+        val accent = prefs.resolvedAccentColor
+        val anchorRect = computeRectInRoot(anchorView)
+        val scrim = createScrim(ctx)
+
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            isClickable = true
+            val p = UiKit.dp(ctx, 12f)
+            setPadding(p, p, p, p)
+            background = UiKit.roundedBg(
+                Color.argb(242, 16, 17, 24),
+                UiKit.dp(ctx, 18f).toFloat(),
+                Color.argb(95, Color.red(accent), Color.green(accent), Color.blue(accent)),
+                UiKit.dp(ctx, 1f)
+            )
+            elevation = UiKit.dp(ctx, 14f).toFloat()
+        }
+
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(UiKit.dp(ctx, 2f), 0, UiKit.dp(ctx, 2f), UiKit.dp(ctx, 8f))
+        }
+        header.addView(TextView(ctx).apply {
+            text = folder.title
+            textSize = 14.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(UiKit.COLOR_TEXT_PRIMARY)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        if (folder.isCoverFolder) {
+            header.addView(TextView(ctx).apply {
+                text = "COVER"
+                textSize = 10f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(UiKit.COLOR_OLED_BLACK)
+                val ph = UiKit.dp(ctx, 6f)
+                val pv = UiKit.dp(ctx, 2f)
+                setPadding(ph, pv, ph, pv)
+                background = UiKit.roundedBg(accent, UiKit.dp(ctx, 6f).toFloat())
+            })
+        }
+        card.addView(header)
+
+        fun addFolderRow(label: String, textColor: Int = UiKit.COLOR_TEXT_PRIMARY, highlighted: Boolean = false, action: () -> Unit) {
+            card.addView(TextView(ctx).apply {
+                text = label
+                textSize = 13f
+                typeface = if (highlighted) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                setTextColor(if (highlighted) UiKit.COLOR_OLED_BLACK else textColor)
+                val ph = UiKit.dp(ctx, 10f)
+                val pv = UiKit.dp(ctx, 9f)
+                setPadding(ph, pv, ph, pv)
+                background = UiKit.rippleRounded(
+                    if (highlighted) accent else UiKit.COLOR_PILL,
+                    UiKit.dp(ctx, 10f).toFloat(),
+                    if (highlighted) accent else UiKit.COLOR_BORDER,
+                    1
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = UiKit.dp(ctx, 5f) }
+                setOnClickListener {
+                    dismiss()
+                    action()
+                }
+            })
+        }
+
+        addFolderRow("Открыть папку") { onOpenFolder() }
+        addFolderRow(
+            label = if (folder.isCoverFolder) "Режим обложки (Cover): Вкл" else "Режим обложки (Cover): Выкл",
+            textColor = accent,
+            highlighted = folder.isCoverFolder
+        ) {
+            val next = !folder.isCoverFolder
+            repo.setFolderCoverMode(folder.id, next)
+            Toast.makeText(
+                ctx,
+                if (next) "Обложка: тап — 1-е приложение, свайп вверх — папка" else "Режим обложки выключен",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        addFolderRow("Переименовать") {
+            FolderAndActionDialogs.showRenameDialog(ctx, "Название папки", folder.title) { newName ->
+                repo.updateFolder(folder.copy(title = newName?.ifBlank { "Папка" } ?: "Папка"))
+            }
+        }
+        addFolderRow("✕ Удалить папку", UiKit.COLOR_DANGER) {
+            if (prefs.desktopLocked) {
+                Toast.makeText(ctx, "Рабочий стол закреплён", Toast.LENGTH_SHORT).show()
+            } else {
+                repo.removeHomeItem(folder.id)
+            }
         }
 
         positionAndShowCard(ctx, scrim, card, anchorRect)

@@ -1,0 +1,105 @@
+name: Отчёт об ошибке (Bug Report)
+description: Сообщить о сбое, визуальном дефекте, просадке FPS или баге в Black Launcher
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо за помощь в улучшении **Black Launcher**!
+        Пожалуйста, заполните поля ниже — особенно объём ОЗУ и режим автонастройки (Auto-Tune), чтобы мы могли точно воспроизвести поведение на слабых и флагманских устройствах.
+
+  - type: input
+    id: app_version
+    attributes:
+      label: Версия Black Launcher
+      description: Указана в Настройках лаунчера или в имени APK-файла.
+      placeholder: "v5.0.0 (code 5)"
+    validations:
+      required: true
+
+  - type: input
+    id: android_version
+    attributes:
+      label: Версия Android и модель устройства
+      description: Например, Android 13 (API 33), Redmi 9A / Pixel 7 / Waydroid.
+      placeholder: "Android 13 (API 33) · Redmi 9C"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: ram_amount
+    attributes:
+      label: Объём оперативной памяти (ОЗУ)
+      options:
+        - "2 ГБ или меньше"
+        - "3 ГБ"
+        - "4 ГБ"
+        - "6 ГБ"
+        - "8 ГБ+"
+        - "Неизвестно"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: autotune_tier
+    attributes:
+      label: Режим производительности (Auto-Tune Tier)
+      description: Какой профиль выбран в Настройках Black Launcher?
+      options:
+        - "Авто (Auto-Tune)"
+        - "ULTRA_LIGHT (максимальная экономия ОЗУ/GPU)"
+        - "BALANCED"
+        - "HIGH_FLUIDITY (60/120 Гц + Glass/Springs)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: surface_material
+    attributes:
+      label: Материал поверхности
+      options:
+        - "Pure Void OLED (#000000)"
+        - "Obsidian Smoked Glass"
+        - "Liquid Frosted Glass (GPU Blur)"
+    validations:
+      required: false
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Шаги воспроизведения
+      description: Опишите точную последовательность действий.
+      placeholder: |
+        1. Открыть App Drawer свайпом вверх
+        2. Ввести #работа или потянуть волновой алфавит
+        3. Наблюдать ошибку...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Ожидаемое и фактическое поведение
+      placeholder: "Ожидалось: ... Фактически: ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logcat / скриншот / детали (если есть)
+      description: Вставьте стектрейс (`adb logcat -d -s AndroidRuntime:E FATAL:E`) или прикрепите скриншот перетаскиванием.
+      render: shell
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Предварительная проверка
+      options:
+        - label: Я проверил(а), что похожий Issue ещё не открыт.
+          required: true
+        - label: Проблема воспроизводится на последней доступной версии Black Launcher.
+          required: false

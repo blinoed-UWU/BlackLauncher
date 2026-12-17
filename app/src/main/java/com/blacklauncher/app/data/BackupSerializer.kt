@@ -31,11 +31,12 @@ data class AppOverrideRecord(
 )
 
 data class BackupPayload(
-    val schemaVersion: Int = 4,
+    val schemaVersion: Int = 5,
     val prefs: LauncherPrefs,
     val overrides: List<AppOverrideRecord>,
     val homeItems: List<HomeItem>,
-    val neuralExtensions: List<NeuralExtension> = emptyList()
+    val neuralExtensions: List<NeuralExtension> = emptyList(),
+    val appTags: Map<String, Set<String>> = emptyMap()
 )
 
 object BackupSerializer {
@@ -91,7 +92,14 @@ object BackupSerializer {
                 "drawerGridMode" to JsonValue.Bool(payload.prefs.drawerGridMode),
                 "autoKeyboardInDrawer" to JsonValue.Bool(payload.prefs.autoKeyboardInDrawer),
                 "allowRotation" to JsonValue.Bool(payload.prefs.allowRotation),
-                "extraDesktopPages" to JsonValue.Num(payload.prefs.extraDesktopPages.toDouble())
+                "extraDesktopPages" to JsonValue.Num(payload.prefs.extraDesktopPages.toDouble()),
+                "adaptiveWallpaperAccent" to JsonValue.Bool(payload.prefs.adaptiveWallpaperAccent),
+                "inlineFocusNotifications" to JsonValue.Bool(payload.prefs.inlineFocusNotifications),
+                "springMicroPress" to JsonValue.Bool(payload.prefs.springMicroPress),
+                "staggeredEntrances" to JsonValue.Bool(payload.prefs.staggeredEntrances),
+                "waveAlphabetRail" to JsonValue.Bool(payload.prefs.waveAlphabetRail),
+                "widgetStackEnabled" to JsonValue.Bool(payload.prefs.widgetStackEnabled),
+                "quickScratchpadNote" to JsonValue.Str(payload.prefs.quickScratchpadNote)
             )
         )
 
@@ -144,7 +152,8 @@ object BackupSerializer {
                             "cellY" to JsonValue.Num(item.cellY.toDouble()),
                             "isDock" to JsonValue.Bool(item.isDock),
                             "title" to JsonValue.Str(item.title),
-                            "members" to JsonValue.Arr(item.members.map { JsonValue.Str(it.flatten()) })
+                            "members" to JsonValue.Arr(item.members.map { JsonValue.Str(it.flatten()) }),
+                            "isCoverFolder" to JsonValue.Bool(item.isCoverFolder)
                         )
                     )
                     is HomeItem.Widget -> JsonValue.Obj(
@@ -192,6 +201,19 @@ object BackupSerializer {
             }
         )
 
+        val appTagsObj = JsonValue.Obj(
+            LinkedHashMap<String, JsonValue>().apply {
+                for ((rawKey, tags) in payload.appTags.toSortedMap()) {
+                    val normalizedKey = ComponentKey.parse(rawKey)?.componentShortKey() ?: rawKey.trim()
+                    if (normalizedKey.isEmpty()) continue
+                    val sortedTags = tags.mapNotNull { LauncherDatabase.normalizeTag(it) }.distinct().sorted()
+                    if (sortedTags.isNotEmpty()) {
+                        put(normalizedKey, JsonValue.Arr(sortedTags.map { JsonValue.Str(it) }))
+                    }
+                }
+            }
+        )
+
         val root = JsonValue.Obj(
             linkedMapOf(
                 "schemaVersion" to JsonValue.Num(payload.schemaVersion.toDouble()),
@@ -199,7 +221,8 @@ object BackupSerializer {
                 "prefs" to prefsObj,
                 "overrides" to overridesArr,
                 "homeItems" to itemsArr,
-                "neuralExtensions" to neuralArr
+                "neuralExtensions" to neuralArr,
+                "appTags" to appTagsObj
             )
         )
         return JsonCodec.stringify(root, pretty = true)
@@ -270,7 +293,16 @@ object BackupSerializer {
                 extraDesktopPages = (pObj.int("extraDesktopPages") ?: existingPrefs.extraDesktopPages).coerceIn(0, 6),
                 defaultBannerDismissed = existingPrefs.defaultBannerDismissed,
                 vaultPinSalt = existingPrefs.vaultPinSalt,
-                vaultPinHash = existingPrefs.vaultPinHash
+                vaultPinHash = existingPrefs.vaultPinHash,
+                adaptiveWallpaperAccent = pObj.bool("adaptiveWallpaperAccent") ?: existingPrefs.adaptiveWallpaperAccent,
+                inlineFocusNotifications = pObj.bool("inlineFocusNotifications") ?: existingPrefs.inlineFocusNotifications,
+                springMicroPress = pObj.bool("springMicroPress") ?: existingPrefs.springMicroPress,
+                staggeredEntrances = pObj.bool("staggeredEntrances") ?: existingPrefs.staggeredEntrances,
+                waveAlphabetRail = pObj.bool("waveAlphabetRail") ?: existingPrefs.waveAlphabetRail,
+                widgetStackEnabled = pObj.bool("widgetStackEnabled") ?: existingPrefs.widgetStackEnabled,
+                quickScratchpadNote = pObj.str("quickScratchpadNote")
+                    ?: pObj.str("quickNoteText")
+                    ?: existingPrefs.quickScratchpadNote
             )
         } else {
             existingPrefs
@@ -330,7 +362,8 @@ object BackupSerializer {
                         cellY = obj.int("cellY") ?: 0,
                         isDock = obj.bool("isDock") ?: false,
                         title = obj.str("title")?.takeIf { it.isNotBlank() } ?: "Папка",
-                        members = members
+                        members = members,
+                        isCoverFolder = obj.bool("isCoverFolder") ?: false
                     )
                 }
                 "WIDGET" -> {
@@ -382,12 +415,25 @@ object BackupSerializer {
             )
         }.orEmpty()
 
+        val appTags = LinkedHashMap<String, Set<String>>()
+        root.obj("appTags")?.entries?.forEach { (rawKey, value) ->
+            val parsed = ComponentKey.parse(rawKey) ?: return@forEach
+            val arr = value as? JsonValue.Arr ?: return@forEach
+            val tagSet = arr.items.mapNotNull { elem ->
+                (elem as? JsonValue.Str)?.value?.let { LauncherDatabase.normalizeTag(it) }
+            }.toSortedSet()
+            if (tagSet.isNotEmpty()) {
+                appTags[parsed.componentShortKey()] = tagSet
+            }
+        }
+
         return BackupPayload(
             schemaVersion = version,
             prefs = prefs,
             overrides = overrides,
             homeItems = items,
-            neuralExtensions = neuralExts
+            neuralExtensions = neuralExts,
+            appTags = appTags
         )
     }
 

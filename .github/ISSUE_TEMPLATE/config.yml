@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Сообщить об уязвимости (Security Advisory)
+    url: https://github.com/blinoed-UWU/BlackLauncher/security/advisories/new
+    about: Приватный канал для отчётов о безопасности, песочнице ИИ-модулей или разрешениях APK.
+  - name: Сайт проекта и Web ИИ-Студия
+    url: https://blinoed-uwu.github.io/BlackLauncher/
+    about: Интерактивное демо Ателье, спецификация и онлайн-конструктор BlackExtensionPack v1.
+  - name: Спецификация ИИ-модулей (BlackExtensionPack v1)
+    url: https://github.com/blinoed-UWU/BlackLauncher/blob/main/docs/NEURAL_EXTENSIONS_SPEC.md
+    about: Документация декларативного JSON-формата для создания своих виджетов, команд и тем.

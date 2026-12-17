@@ -19,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.blacklauncher.app.model.AppEntry
 import com.blacklauncher.app.model.HomeItem
+import kotlin.math.abs
 import kotlin.math.hypot
 
 sealed class DragPayload {
@@ -50,10 +51,12 @@ class WorkspaceDragController(
     }
 
     var callbacks: DropCallbacks? = null
+    var springPressEnabled: () -> Boolean = { true }
 
     private val handler = Handler(Looper.getMainLooper())
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val dragStartSlop = UiKit.dp(context, 14f).toFloat()
+    private val swipeActionSlop = UiKit.dp(context, 28f).toFloat()
     private val edgeZonePx = UiKit.dp(context, 42f).toFloat()
 
     private val topBar: LinearLayout
@@ -132,26 +135,40 @@ class WorkspaceDragController(
     }
 
     /**
-     * Attaches the unified Tap + Hold-for-AnchoredPopup + Slide-to-Drag touch flow to any icon tile.
+     * Attaches the unified Tap + Tactile Press Spring + Hold-for-AnchoredPopup + Slide-to-Drag
+     * (+ optional directional Swipe-Up for Cover Folders / Swipe-Right for Focus quick actions) flow.
      */
     fun attachTileGesture(
         tileView: View,
         onTap: (View) -> Unit,
         onShowAnchoredPopup: (View) -> Unit,
         onDismissAnchoredPopup: () -> Unit,
-        payloadProvider: () -> DragPayload?
+        payloadProvider: () -> DragPayload?,
+        onSwipeUp: ((View) -> Unit)? = null,
+        onSwipeRight: ((View) -> Unit)? = null
     ) {
         var downRawX = 0f
         var downRawY = 0f
         var holdTriggered = false
         var dragged = false
         var movedBeforeHold = false
+        var swipeConsumed = false
+        var yieldedToParent = false
+        val hasDirectionalSwipe = onSwipeUp != null || onSwipeRight != null
+        val earlyDisambigSlop = touchSlop * 0.65f
 
         val holdRunnable = Runnable {
             holdTriggered = true
+            TactileSpringHelper.cancelSprings(tileView)
             tileView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             tileView.parent?.requestDisallowInterceptTouchEvent(true)
-            tileView.animate().scaleX(1.08f).scaleY(1.08f).setDuration(110L).start()
+            tileView.animate().cancel()
+            tileView.animate()
+                .scaleX(1.08f)
+                .scaleY(1.08f)
+                .setDuration(110L)
+                .setInterpolator(WindowAnimationController.EASE_OUT_STRONG)
+                .start()
             onShowAnchoredPopup(tileView)
         }
 
@@ -163,16 +180,72 @@ class WorkspaceDragController(
                     holdTriggered = false
                     dragged = false
                     movedBeforeHold = false
+                    swipeConsumed = false
+                    yieldedToParent = false
                     handler.removeCallbacks(holdRunnable)
                     handler.postDelayed(holdRunnable, 360L)
+                    if (hasDirectionalSwipe) {
+                        // Lock parent intercept on DOWN so fast frame-1 flicks on Cover Folders
+                        // (swipe-up) or Focus Favorite pills (swipe-right) are never stolen prematurely.
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    TactileSpringHelper.pressDown(v, springPressEnabled())
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dist = hypot((ev.rawX - downRawX).toDouble(), (ev.rawY - downRawY).toDouble()).toFloat()
+                    val dx = ev.rawX - downRawX
+                    val dy = ev.rawY - downRawY
+                    val absX = abs(dx)
+                    val absY = abs(dy)
+                    val dist = hypot(dx.toDouble(), dy.toDouble()).toFloat()
                     if (!holdTriggered) {
-                        if (dist > touchSlop) {
-                            movedBeforeHold = true
+                        if (yieldedToParent) return@setOnTouchListener false
+                        if (swipeConsumed) {
+                            v.parent?.requestDisallowInterceptTouchEvent(true)
+                            return@setOnTouchListener true
+                        }
+                        if (onSwipeUp != null && dy < -swipeActionSlop && absY > absX * 1.25f) {
                             handler.removeCallbacks(holdRunnable)
+                            movedBeforeHold = true
+                            swipeConsumed = true
+                            v.parent?.requestDisallowInterceptTouchEvent(true)
+                            TactileSpringHelper.releaseSpring(v, springPressEnabled())
+                            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            onSwipeUp(v)
+                            return@setOnTouchListener true
+                        }
+                        if (onSwipeRight != null && dx > swipeActionSlop && absX > absY * 1.25f) {
+                            handler.removeCallbacks(holdRunnable)
+                            movedBeforeHold = true
+                            swipeConsumed = true
+                            v.parent?.requestDisallowInterceptTouchEvent(true)
+                            TactileSpringHelper.releaseSpring(v, springPressEnabled())
+                            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            onSwipeRight(v)
+                            return@setOnTouchListener true
+                        }
+                        if (hasDirectionalSwipe && dist > earlyDisambigSlop) {
+                            val trackingUp = onSwipeUp != null && dy < 0f && absY > absX * 1.15f
+                            val trackingRight = onSwipeRight != null && dx > 0f && absX > absY * 1.15f
+                            if (trackingUp || trackingRight) {
+                                handler.removeCallbacks(holdRunnable)
+                                movedBeforeHold = true
+                                v.parent?.requestDisallowInterceptTouchEvent(true)
+                                return@setOnTouchListener true
+                            }
+                            // Non-matching direction -> yield immediately to outer ViewPager2 / WorkspaceTouchContainer
+                            movedBeforeHold = true
+                            yieldedToParent = true
+                            handler.removeCallbacks(holdRunnable)
+                            v.parent?.requestDisallowInterceptTouchEvent(false)
+                            TactileSpringHelper.releaseSpring(v, springPressEnabled())
+                            return@setOnTouchListener false
+                        }
+                        if (!hasDirectionalSwipe && dist > touchSlop) {
+                            movedBeforeHold = true
+                            yieldedToParent = true
+                            handler.removeCallbacks(holdRunnable)
+                            TactileSpringHelper.releaseSpring(v, springPressEnabled())
                             return@setOnTouchListener false
                         }
                         return@setOnTouchListener true
@@ -202,10 +275,11 @@ class WorkspaceDragController(
                 }
                 MotionEvent.ACTION_UP -> {
                     handler.removeCallbacks(holdRunnable)
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(110L).start()
+                    v.parent?.requestDisallowInterceptTouchEvent(false)
+                    TactileSpringHelper.releaseSpring(v, springPressEnabled())
                     if (dragged) {
                         finishDrag(ev.rawX, ev.rawY)
-                    } else if (!holdTriggered && !movedBeforeHold) {
+                    } else if (!holdTriggered && !movedBeforeHold && !swipeConsumed) {
                         onTap(v)
                     }
                     // If holdTriggered && !dragged -> AnchoredIconPopup remains open!
@@ -213,7 +287,8 @@ class WorkspaceDragController(
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     handler.removeCallbacks(holdRunnable)
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(110L).start()
+                    v.parent?.requestDisallowInterceptTouchEvent(false)
+                    TactileSpringHelper.releaseSpring(v, springPressEnabled())
                     if (dragged) {
                         cancelDrag()
                     }

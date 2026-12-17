@@ -136,6 +136,9 @@ class LauncherActivity : AppCompatActivity() {
         widgetController.startListening()
         mediaController.start()
         repo.refreshTelemetryAndTuning()
+        if (repo.prefs.value.adaptiveWallpaperAccent) {
+            repo.applyAdaptiveWallpaperAccent()
+        }
         evaluateAutomationsNow()
         if (!powerReceiverRegistered) {
             runCatching {
@@ -457,6 +460,10 @@ class LauncherActivity : AppCompatActivity() {
         // Unified Single-Gesture Continuous Finger Drag Controller (overlays added on top of drawerView)
         dragController = WorkspaceDragController(this, rootFrame).apply {
             callbacks = createDragCallbacks()
+            springPressEnabled = {
+                repo.prefs.value.springMicroPress &&
+                    TactileSpringHelper.isMotionAllowed(this@LauncherActivity, repo.tuning.value)
+            }
         }
 
         // Re-create drawerView wired with dragController & anchoredPopup at the exact index under drag overlays
@@ -482,6 +489,8 @@ class LauncherActivity : AppCompatActivity() {
                 repo.updatePrefs { it.copy(drawerGridMode = grid) }
             }
             onQuickActionTriggered = { action -> handleQuickAction(action) }
+            onAppendQuickNote = { note -> repo.appendQuickScratchpadNote(note) }
+            onRequestAddTag = { FolderAndActionDialogs.showPickAppForTagging(this@LauncherActivity, repo) }
             onProgressChanged = { fraction ->
                 val s = 1f - 0.045f * fraction
                 workspaceColumn.scaleX = s
@@ -932,15 +941,18 @@ class LauncherActivity : AppCompatActivity() {
                 repo.homeItems,
                 TorchController.isTorchOn
             ) { p, t, apps, items, torchOn ->
-                UiSnapshot(p, t, apps, items, torchOn, mediaController.state.value, repo.neuralExtensions.value)
+                UiSnapshot(p, t, apps, items, torchOn, mediaController.state.value, repo.neuralExtensions.value, repo.appTags.value)
             }.combine(mediaController.state) { snap, media ->
                 snap.copy(media = media)
             }.combine(repo.neuralExtensions) { snap, neural ->
                 snap.copy(neuralExtensions = neural)
+            }.combine(repo.appTags) { snap, tags ->
+                snap.copy(appTags = tags)
             }.collect { snap ->
                 lastSnap = snap
                 applyWindowMode(snap.prefs)
                 applyOrientationSetting(snap.prefs)
+                liquidRippleOverlay.motionEnabled = TactileSpringHelper.isMotionAllowed(this@LauncherActivity, snap.tuning)
                 pager.setPageTransformer(
                     WindowAnimationController.createWorkspacePageTransformer(
                         this@LauncherActivity,
@@ -950,7 +962,7 @@ class LauncherActivity : AppCompatActivity() {
                 )
                 updateDefaultLauncherBanner()
                 renderWorkspace(snap)
-                drawerView.updateData(snap.apps, snap.prefs, snap.tuning, snap.neuralExtensions)
+                drawerView.updateData(snap.apps, snap.prefs, snap.tuning, snap.neuralExtensions, snap.appTags)
                 if (isEditOverviewMode) {
                     rebuildEditOverviewBars()
                 }
@@ -1144,6 +1156,9 @@ class LauncherActivity : AppCompatActivity() {
                 setEditOverviewMode(true)
                 true
             }
+            TactileSpringHelper.attachPressSpring(allAppsTile.root) {
+                repo.prefs.value.springMicroPress && TactileSpringHelper.isMotionAllowed(this, repo.tuning.value)
+            }
             allAppsTile.root.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
             dockRow.addView(allAppsTile.root)
         }
@@ -1289,7 +1304,8 @@ class LauncherActivity : AppCompatActivity() {
         val homeItems: List<HomeItem>,
         val torchOn: Boolean,
         val media: MediaSnapshot?,
-        val neuralExtensions: List<NeuralExtension> = emptyList()
+        val neuralExtensions: List<NeuralExtension> = emptyList(),
+        val appTags: Map<String, Set<String>> = emptyMap()
     )
 
     private sealed class PageSpec {
@@ -1339,6 +1355,8 @@ class LauncherActivity : AppCompatActivity() {
                     onOpenQuickNote = {
                         FolderAndActionDialogs.showQuickNoteEditor(this@LauncherActivity, repo)
                     }
+                    onOpenNeuralStudio = { openNeuralStudio() }
+                    onPickWidget = { launchWidgetPicker(0, isFocusSlot = true) }
                     onBoostRam = {
                         val freedKb = repo.iconCache.currentMemoryUsageKb()
                         repo.iconCache.trimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
@@ -1402,48 +1420,16 @@ class LauncherActivity : AppCompatActivity() {
                             onLaunchApp = { entry, v -> launchAppWithWindowAnim(entry, v) }
                         )
                     }
-                    onLongPressFolder = { folder ->
-                        val sheet = OledBottomSheetDialog(this@LauncherActivity, repo.prefs.value.resolvedAccentColor)
-                        val box = LinearLayout(this@LauncherActivity).apply { orientation = LinearLayout.VERTICAL }
-                        box.addView(TextView(this@LauncherActivity).apply {
-                            text = "Папка «${folder.title}»"
-                            textSize = 18f
-                            setTextColor(UiKit.COLOR_TEXT_PRIMARY)
-                            setPadding(0, 0, 0, UiKit.dp(this@LauncherActivity, 12f))
-                        })
-                        fun row(t: String, col: Int = UiKit.COLOR_TEXT_PRIMARY, act: () -> Unit) {
-                            box.addView(TextView(this@LauncherActivity).apply {
-                                text = t
-                                textSize = 14.5f
-                                setTextColor(col)
-                                val p = UiKit.dp(this@LauncherActivity, 12f)
-                                setPadding(p, p, p, p)
-                                background = UiKit.rippleRounded(UiKit.COLOR_PILL, UiKit.dp(this@LauncherActivity, 12f).toFloat(), UiKit.COLOR_BORDER, 1)
-                                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                                    bottomMargin = UiKit.dp(this@LauncherActivity, 7f)
-                                }
-                                setOnClickListener { sheet.dismiss(); act() }
-                            })
+                    onLongPressFolder = { folder, anchorView ->
+                        anchoredPopup.showForFolder(anchorView, folder) {
+                            FolderAndActionDialogs.showFolderDialog(
+                                context = this@LauncherActivity,
+                                repo = repo,
+                                folder = folder,
+                                appLookup = appMap,
+                                onLaunchApp = { e, v -> launchAppWithWindowAnim(e, v) }
+                            )
                         }
-                        row("Открыть папку") {
-                            FolderAndActionDialogs.showFolderDialog(this@LauncherActivity, repo, folder, appMap) { e, v ->
-                                launchAppWithWindowAnim(e, v)
-                            }
-                        }
-                        row("Переименовать") {
-                            FolderAndActionDialogs.showRenameDialog(this@LauncherActivity, "Название папки", folder.title) { newName ->
-                                repo.updateFolder(folder.copy(title = newName?.ifBlank { "Папка" } ?: "Папка"))
-                            }
-                        }
-                        row("Удалить папку", UiKit.COLOR_DANGER) {
-                            if (repo.prefs.value.desktopLocked) {
-                                Toast.makeText(this@LauncherActivity, "Рабочий стол закреплён", Toast.LENGTH_SHORT).show()
-                            } else {
-                                repo.removeHomeItem(folder.id)
-                            }
-                        }
-                        sheet.setSheetContent(box)
-                        sheet.show()
                     }
                     onRebindWidget = { widget -> rebindRestoredWidget(widget) }
                     neuralActionHost = createNeuralActionHost()
@@ -1476,7 +1462,8 @@ class LauncherActivity : AppCompatActivity() {
                         isTorchOn = s.torchOn,
                         mediaSnapshot = s.media,
                         neuralExtensions = s.neuralExtensions,
-                        neuralHost = createNeuralActionHost()
+                        neuralHost = createNeuralActionHost(),
+                        tuning = s.tuning
                     )
                 }
                 is PageSpec.Classic -> {

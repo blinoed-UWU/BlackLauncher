@@ -20,6 +20,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import com.blacklauncher.app.R
+import com.blacklauncher.app.autotune.PerfProfile
 import com.blacklauncher.app.data.BackupManager
 import com.blacklauncher.app.data.LauncherRepository
 import com.blacklauncher.app.model.AccentTheme
@@ -39,6 +40,7 @@ import com.blacklauncher.app.model.WindowAnimStyle
 import com.blacklauncher.app.services.BlackGestureAccessibilityService
 import com.blacklauncher.app.services.BlackNotificationListener
 import com.blacklauncher.app.services.GestureActionHelper
+import com.blacklauncher.app.util.AdaptivePaletteExtractor
 import com.blacklauncher.app.util.PinSecurity
 
 class SettingsActivity : AppCompatActivity() {
@@ -218,6 +220,40 @@ class SettingsActivity : AppCompatActivity() {
             rebuildUi()
         }
 
+        val motionOverridden = tuning.profile == PerfProfile.ULTRA_LIGHT || WindowAnimationController.isReducedMotion(this)
+        if (motionOverridden) {
+            autoCard.addView(TextView(this).apply {
+                text = "⚡ Ultra-Light / Reduced Motion активен: пружины, каскады, волновой алфавит и GPU-блюр автоматически отключены для максимальной скорости."
+                textSize = 12f
+                setTextColor(accent)
+                val p = UiKit.dp(this@SettingsActivity, 9f)
+                setPadding(p, p, p, p)
+                background = UiKit.roundedBg(
+                    Color.argb(30, Color.red(accent), Color.green(accent), Color.blue(accent)),
+                    UiKit.dp(this@SettingsActivity, 10f).toFloat(),
+                    Color.argb(85, Color.red(accent), Color.green(accent), Color.blue(accent)),
+                    1
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = UiKit.dp(this@SettingsActivity, 4f)
+                    bottomMargin = UiKit.dp(this@SettingsActivity, 6f)
+                }
+            })
+        }
+
+        addSwitchRow(autoCard, "Тактильные пружины нажатия на иконках", prefs.springMicroPress) { v ->
+            repo.updatePrefs { it.copy(springMicroPress = v) }
+        }
+        addSwitchRow(autoCard, "Каскадное появление списков (GPU)", prefs.staggeredEntrances) { v ->
+            repo.updatePrefs { it.copy(staggeredEntrances = v) }
+        }
+        addSwitchRow(autoCard, "Волновой алфавит-индекс в App Drawer", prefs.waveAlphabetRail) { v ->
+            repo.updatePrefs { it.copy(waveAlphabetRail = v) }
+        }
+
         addButtonRow(autoCard, "Перенастроить устройство и очистить кэш иконок") {
             repo.iconCache.clearAll()
             repo.refreshTelemetryAndTuning()
@@ -312,6 +348,12 @@ class SettingsActivity : AppCompatActivity() {
         addSwitchRow(homeCard, "Закрепить раскладку столов (защита от сдвига)", prefs.desktopLocked) { v ->
             repo.updatePrefs { it.copy(desktopLocked = v) }
         }
+        addSwitchRow(homeCard, "Свайп-стек карточек на Фокус-экране (Телеметрия / Виджет / Заметка / Плеер)", prefs.widgetStackEnabled) { v ->
+            repo.updatePrefs { it.copy(widgetStackEnabled = v) }
+        }
+        addSwitchRow(homeCard, "Уведомления в плитках Избранного (Niagara)", prefs.inlineFocusNotifications) { v ->
+            repo.updatePrefs { it.copy(inlineFocusNotifications = v) }
+        }
         addSwitchRow(homeCard, "Stealth-капсула (ОЗУ, фонарик, сеть, дзен)", prefs.showStealthCapsule) { v ->
             repo.updatePrefs { it.copy(showStealthCapsule = v) }
         }
@@ -382,6 +424,46 @@ class SettingsActivity : AppCompatActivity() {
             accentColor = accent
         ) {
             promptCustomHexColor(prefs.customAccentHex ?: "#00F0FF")
+        }
+
+        addSwitchRow(themeCard, "Адаптивный акцент из обоев (авто-синхронизация)", prefs.adaptiveWallpaperAccent) { v ->
+            if (v) {
+                val extracted = repo.applyAdaptiveWallpaperAccent(enableFlag = true)
+                if (extracted != null) {
+                    Toast.makeText(
+                        this,
+                        "Адаптивный акцент активен: ${AdaptivePaletteExtractor.toHex(extracted)}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        this,
+                        "Адаптивный акцент включён (обои пока без палитры)",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                rebuildUi()
+            } else {
+                repo.updatePrefs { it.copy(adaptiveWallpaperAccent = false) }
+            }
+        }
+
+        addButtonRow(themeCard, "Подобрать из обоев") {
+            val extracted = repo.applyAdaptiveWallpaperAccent()
+            if (extracted != null) {
+                Toast.makeText(
+                    this,
+                    "Акцент подобран из обоев: ${AdaptivePaletteExtractor.toHex(extracted)}",
+                    Toast.LENGTH_SHORT
+                ).show()
+                rebuildUi()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Не удалось извлечь палитру (установи цветные системные обои Android 8.1+)",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
 
         addChoiceRow(
@@ -577,8 +659,8 @@ class SettingsActivity : AppCompatActivity() {
         ) {
             showServiceDisclosureDialog(
                 title = "Доступ к точкам уведомлений и плееру",
-                explanation = "Black Launcher использует системный Notification Listener для показа белых точек на иконках и отображения панели «Сейчас играет» на Фокус-экране.\n\n" +
-                    "• Текст сообщений не читается и не сохраняется.\n" +
+                explanation = "Black Launcher использует системный Notification Listener для показа бейджей, встроенного превью уведомлений на Фокус-экране и панели «Сейчас играет».\n\n" +
+                    "• Данные остаются только в оперативной памяти и никогда не сохраняются.\n" +
                     "• Приложение не имеет разрешения на Интернет.",
                 systemAction = Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
             )
@@ -641,20 +723,20 @@ class SettingsActivity : AppCompatActivity() {
         addActionRow(
             backupCard,
             title = "Экспорт настроек и столов в JSON",
-            subtitle = "Сохраняет раскладку, ИИ-модули, ярлыки PWA, папки, детализацию Atelier и виджеты"
+            subtitle = "Сохраняет раскладку, #теги, Cover-папки, ИИ-модули, ярлыки PWA, заметки и виджеты"
         ) {
-            exportLauncher.launch("black-launcher-v4-backup.json")
+            exportLauncher.launch("black-launcher-v5-backup.json")
         }
         addActionRow(
             backupCard,
             title = "Импорт из JSON-файла",
-            subtitle = "Восстанавливает столы, ИИ-модули и настройки; виджеты привязываются в 1 тап"
+            subtitle = "Восстанавливает столы, #теги, ИИ-модули и настройки (совместимо с v1–v5)"
         ) {
             importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
         }
 
         contentColumn.addView(TextView(this).apply {
-            text = "Black Launcher v4.0.0 · Neural & Atelier Edition\n0 разрешений на Интернет и Камеру · 100% офлайн и локально"
+            text = "Black Launcher v5.0.0 · Apex Flagship Edition\n0 разрешений на Интернет и Камеру · 100% офлайн и локально"
             textSize = 11.5f
             gravity = Gravity.CENTER
             setTextColor(UiKit.COLOR_TEXT_MUTED)

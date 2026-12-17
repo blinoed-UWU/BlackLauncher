@@ -214,7 +214,39 @@ object WorkspaceCustomizeSheets {
             }
             container.addView(swatchRow)
 
-            // 4. System Wallpaper button
+            // 4. Adaptive Wallpaper Accent + System Wallpaper buttons
+            container.addView(TextView(context).apply {
+                text = "Подобрать акцент из обоев"
+                textSize = 13.5f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(accent)
+                val p = UiKit.dp(context, 11f)
+                setPadding(p, p, p, p)
+                background = UiKit.rippleRounded(UiKit.COLOR_PILL, UiKit.dp(context, 14f).toFloat(), accent, 1)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = UiKit.dp(context, 8f) }
+                setOnClickListener {
+                    val col = repo.applyAdaptiveWallpaperAccent()
+                    if (col != null) {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Акцент подобран: ${com.blacklauncher.app.util.AdaptivePaletteExtractor.toHex(col)}",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                        rebuild()
+                    } else {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Палитра обоев недоступна (нужны цветные системные обои Android 8.1+)",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            })
+
             container.addView(TextView(context).apply {
                 text = "Выбрать системные обои Android"
                 textSize = 14f

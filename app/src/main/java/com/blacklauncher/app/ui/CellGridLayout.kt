@@ -50,7 +50,7 @@ class CellGridLayout(
     var onLaunchApp: ((AppEntry, View) -> Unit)? = null
     var onLaunchPinnedShortcut: ((HomeItem.PinnedShortcut, View) -> Unit)? = null
     var onOpenFolder: ((HomeItem.Folder) -> Unit)? = null
-    var onLongPressFolder: ((HomeItem.Folder) -> Unit)? = null
+    var onLongPressFolder: ((HomeItem.Folder, View) -> Unit)? = null
     var onRebindWidget: ((HomeItem.Widget) -> Unit)? = null
     var onResizeWidgetBounds: ((Long, Int, Int, Int, Int) -> Unit)? = null
     var onRemoveWidget: ((HomeItem.Widget) -> Unit)? = null
@@ -235,28 +235,62 @@ class CellGridLayout(
                     val totalNotif = if (showDots) item.members.sumOf { appLookup[it]?.badgeCount ?: 0 } else 0
                     UiKit.bindBadge(tile.badgeDot, totalNotif, prefs.numberedBadges, accentColor)
 
-                    val previewEntries = item.members.take(4).mapNotNull { appLookup[it] }
-                    val bitmaps = arrayOfNulls<Bitmap>(previewEntries.size)
+                    val primaryEntry = item.members.firstOrNull()?.let { appLookup[it] }
                     var folderBmp: Bitmap? = null
-                    val renderFolder = {
-                        val b = UiKit.composeFolderPreview(iconPx, prefs.iconShape, bitmaps.toList(), prefs.iconCornerPercent)
-                        folderBmp = b
-                        tile.icon.setImageBitmap(b)
-                    }
-                    renderFolder()
-                    previewEntries.forEachIndexed { idx, memberEntry ->
-                        iconCache.loadAsync(memberEntry, prefs, iconPx / 2) { bmp ->
-                            bitmaps[idx] = bmp
-                            renderFolder()
+
+                    if (item.isCoverFolder && primaryEntry != null) {
+                        // Smart Launcher Cover Folder: 1st app icon + miniature layered-corner badge
+                        val renderCover = { primaryBmp: Bitmap? ->
+                            val b = UiKit.composeCoverFolderIcon(
+                                sizePx = iconPx,
+                                shape = prefs.iconShape,
+                                primaryBitmap = primaryBmp,
+                                accentColor = accentColor,
+                                cornerPercent = prefs.iconCornerPercent
+                            )
+                            folderBmp = b
+                            tile.icon.setImageBitmap(b)
                         }
+                        val cached = iconCache.getCachedImmediate(primaryEntry, prefs, iconPx)
+                        renderCover(cached)
+                        if (cached == null) {
+                            val tagKey = "cover:${item.id}:${primaryEntry.key.flatten()}"
+                            tile.icon.tag = tagKey
+                            iconCache.loadAsync(primaryEntry, prefs, iconPx) { bmp ->
+                                if (tile.icon.tag == tagKey) renderCover(bmp)
+                            }
+                        }
+                        dragController.attachTileGesture(
+                            tileView = tile.root,
+                            onTap = { v -> onLaunchApp?.invoke(primaryEntry, v) },
+                            onShowAnchoredPopup = { v -> onLongPressFolder?.invoke(item, v) },
+                            onDismissAnchoredPopup = { anchoredPopup.dismiss() },
+                            payloadProvider = { DragPayload.FromWorkspace(item, null, folderBmp) },
+                            onSwipeUp = { onOpenFolder?.invoke(item) }
+                        )
+                    } else {
+                        val previewEntries = item.members.take(4).mapNotNull { appLookup[it] }
+                        val bitmaps = arrayOfNulls<Bitmap>(previewEntries.size)
+                        val renderFolder = {
+                            val b = UiKit.composeFolderPreview(iconPx, prefs.iconShape, bitmaps.toList(), prefs.iconCornerPercent)
+                            folderBmp = b
+                            tile.icon.setImageBitmap(b)
+                        }
+                        renderFolder()
+                        previewEntries.forEachIndexed { idx, memberEntry ->
+                            iconCache.loadAsync(memberEntry, prefs, iconPx / 2) { bmp ->
+                                bitmaps[idx] = bmp
+                                renderFolder()
+                            }
+                        }
+                        dragController.attachTileGesture(
+                            tileView = tile.root,
+                            onTap = { onOpenFolder?.invoke(item) },
+                            onShowAnchoredPopup = { v -> onLongPressFolder?.invoke(item, v) },
+                            onDismissAnchoredPopup = { anchoredPopup.dismiss() },
+                            payloadProvider = { DragPayload.FromWorkspace(item, null, folderBmp) }
+                        )
                     }
-                    dragController.attachTileGesture(
-                        tileView = tile.root,
-                        onTap = { onOpenFolder?.invoke(item) },
-                        onShowAnchoredPopup = { onLongPressFolder?.invoke(item) },
-                        onDismissAnchoredPopup = {},
-                        payloadProvider = { DragPayload.FromWorkspace(item, null, folderBmp) }
-                    )
                     tile.root
                 }
                 is HomeItem.Widget -> buildWidgetCellView(item)

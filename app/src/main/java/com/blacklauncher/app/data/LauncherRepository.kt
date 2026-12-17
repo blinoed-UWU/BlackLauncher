@@ -32,6 +32,7 @@ import com.blacklauncher.app.model.WallpaperMode
 import com.blacklauncher.app.neural.ExtensionKind
 import com.blacklauncher.app.neural.LocalNeuralComposer
 import com.blacklauncher.app.neural.NeuralExtension
+import com.blacklauncher.app.util.AdaptivePaletteExtractor
 import com.blacklauncher.app.util.JsonCodec
 import com.blacklauncher.app.util.JsonValue
 import kotlinx.coroutines.CoroutineScope
@@ -69,6 +70,12 @@ class LauncherRepository private constructor(private val appContext: Context) {
 
     private val _neuralExtensions = MutableStateFlow<List<NeuralExtension>>(emptyList())
     val neuralExtensions: StateFlow<List<NeuralExtension>> = _neuralExtensions.asStateFlow()
+
+    private val _appTags = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
+    val appTags: StateFlow<Map<String, Set<String>>> = _appTags.asStateFlow()
+
+    private val tagsLock = Any()
+    private val tagsDbLock = Any()
 
     private val triggeredRulesState = HashMap<String, Boolean>()
 
@@ -137,9 +144,11 @@ class LauncherRepository private constructor(private val appContext: Context) {
             val finalApps = loadAppsBlocking()
             val items = db.loadAllHomeItems()
             val extensions = db.loadAllNeuralExtensions()
+            val tags = synchronized(tagsDbLock) { db.loadAllTags() }
             _apps.value = finalApps
             _homeItems.value = items
             _neuralExtensions.value = extensions
+            synchronized(tagsLock) { _appTags.value = tags }
             if (_tuning.value.preloadDrawerIcons) {
                 iconCache.preloadInBackground(finalApps.filter { !it.isHidden }, _prefs.value, 112)
             }
@@ -596,6 +605,115 @@ class LauncherRepository private constructor(private val appContext: Context) {
         }
     }
 
+    fun setFolderCoverMode(folderId: Long, isCover: Boolean) {
+        scope.launch {
+            db.setFolderCoverMode(folderId, isCover)
+            _homeItems.value = db.loadAllHomeItems()
+        }
+    }
+
+    /**
+     * Returns all app tags keyed by [ComponentKey.componentShortKey] (`"packageName/className"`).
+     */
+    fun getTagsMap(): Map<String, Set<String>> = _appTags.value
+
+    fun getAllUniqueTags(): List<String> =
+        _appTags.value.values.asSequence().flatten().toSortedSet().toList()
+
+    fun getTagsForApp(key: ComponentKey): Set<String> {
+        val current = _appTags.value
+        return current[key.componentShortKey()] ?: current[key.flatten()] ?: emptySet()
+    }
+
+    fun addTag(key: ComponentKey, tag: String) {
+        val norm = LauncherDatabase.normalizeTag(tag) ?: return
+        val mapKey = key.componentShortKey()
+        synchronized(tagsLock) {
+            val next = LinkedHashMap(_appTags.value)
+            val updatedSet = LinkedHashSet(next[mapKey].orEmpty()).apply { add(norm) }
+                .sorted()
+                .toCollection(LinkedHashSet())
+            next[mapKey] = updatedSet
+            _appTags.value = next
+        }
+        persistTagsForAppAsync(key)
+    }
+
+    fun removeTag(key: ComponentKey, tag: String) {
+        val norm = LauncherDatabase.normalizeTag(tag) ?: return
+        val mapKey = key.componentShortKey()
+        synchronized(tagsLock) {
+            val existing = _appTags.value[mapKey] ?: return
+            if (norm !in existing) return
+            val next = LinkedHashMap(_appTags.value)
+            val updatedSet = LinkedHashSet(existing).apply { remove(norm) }
+            if (updatedSet.isEmpty()) next.remove(mapKey) else next[mapKey] = updatedSet
+            _appTags.value = next
+        }
+        persistTagsForAppAsync(key)
+    }
+
+    fun setTagsForApp(key: ComponentKey, tags: Collection<String>) {
+        val normalized = tags.mapNotNull { LauncherDatabase.normalizeTag(it) }
+            .distinct()
+            .sorted()
+            .toCollection(LinkedHashSet())
+        val mapKey = key.componentShortKey()
+        synchronized(tagsLock) {
+            val next = LinkedHashMap(_appTags.value)
+            if (normalized.isEmpty()) next.remove(mapKey) else next[mapKey] = normalized
+            _appTags.value = next
+        }
+        persistTagsForAppAsync(key)
+    }
+
+    private fun persistTagsForAppAsync(key: ComponentKey) {
+        val mapKey = key.componentShortKey()
+        scope.launch {
+            synchronized(tagsDbLock) {
+                val latest = synchronized(tagsLock) { _appTags.value[mapKey].orEmpty().toList() }
+                db.setTagsForApp(key.packageName, key.className, latest)
+            }
+        }
+    }
+
+    fun appendQuickScratchpadNote(entry: String) {
+        val clean = entry.trim()
+        if (clean.isEmpty()) return
+        updatePrefs { cur ->
+            val existing = cur.quickScratchpadNote.trimEnd()
+            val merged = if (existing.isEmpty()) clean else "$existing\n$clean"
+            cur.copy(quickScratchpadNote = merged, quickNoteText = merged)
+        }
+    }
+
+    fun setQuickScratchpadNote(text: String) {
+        val clean = text.trim()
+        updatePrefs { cur ->
+            cur.copy(quickScratchpadNote = clean, quickNoteText = clean)
+        }
+    }
+
+    /**
+     * Extracts an OLED-contrast-boosted accent color from the current wallpaper and stores it
+     * into [LauncherPrefs.customAccentHex]. Returns the extracted ARGB color or null if unavailable.
+     */
+    fun applyAdaptiveWallpaperAccent(enableFlag: Boolean? = null): Int? {
+        val extracted = AdaptivePaletteExtractor.extractOledAccent(appContext)
+        if (extracted != null) {
+            val hex = AdaptivePaletteExtractor.toHex(extracted)
+            updatePrefs { cur ->
+                cur.copy(
+                    adaptiveWallpaperAccent = enableFlag ?: cur.adaptiveWallpaperAccent,
+                    customAccentHex = hex
+                )
+            }
+        } else if (enableFlag != null) {
+            updatePrefs { it.copy(adaptiveWallpaperAccent = enableFlag) }
+        }
+        return extracted
+    }
+
     fun removeHomeItem(itemId: Long) {
         scope.launch {
             db.deleteHomeItem(itemId)
@@ -825,17 +943,28 @@ class LauncherRepository private constructor(private val appContext: Context) {
     }
 
     fun buildBackupPayload(): BackupPayload = BackupPayload(
-        schemaVersion = 4,
+        schemaVersion = 5,
         prefs = _prefs.value,
         overrides = db.loadAllOverrides().values.toList(),
         homeItems = db.loadAllHomeItems(),
-        neuralExtensions = db.loadAllNeuralExtensions()
+        neuralExtensions = db.loadAllNeuralExtensions(),
+        appTags = synchronized(tagsDbLock) { db.loadAllTags() }
     )
 
     fun restoreFromBackupPayload(payload: BackupPayload) {
         prefsStore.save(payload.prefs)
         _prefs.value = payload.prefs
-        db.replaceAllFromBackup(payload.overrides, payload.homeItems, payload.neuralExtensions)
+        synchronized(tagsDbLock) {
+            db.replaceAllFromBackup(
+                overrides = payload.overrides,
+                items = payload.homeItems,
+                neuralExtensions = payload.neuralExtensions,
+                appTags = payload.appTags,
+                replaceAppTags = payload.schemaVersion >= 5 || payload.appTags.isNotEmpty()
+            )
+            val refreshedTags = db.loadAllTags()
+            synchronized(tagsLock) { _appTags.value = refreshedTags }
+        }
         prefsStore.markSeeded()
         if (payload.neuralExtensions.isNotEmpty()) prefsStore.markNeuralSeeded()
         iconCache.clearAll()

@@ -45,6 +45,7 @@ import com.blacklauncher.app.neural.ExtensionValidator
 import com.blacklauncher.app.neural.NeuralExtension
 import com.blacklauncher.app.search.AppSearchEngine
 import com.blacklauncher.app.search.MathEvaluator
+import com.blacklauncher.app.search.OmniboxToolKind
 import com.blacklauncher.app.search.QuickAction
 import com.blacklauncher.app.search.QuickCommandEngine
 import com.blacklauncher.app.search.UnitConverter
@@ -67,16 +68,21 @@ class AppDrawerView(
     var onOpenVaultShortcut: (() -> Unit)? = null
     var onToggleGridMode: ((Boolean) -> Unit)? = null
     var onQuickActionTriggered: ((QuickAction) -> Unit)? = null
+    var onAppendQuickNote: ((String) -> Unit)? = null
+    var onRequestAddTag: (() -> Unit)? = null
     var onProgressChanged: ((Float) -> Unit)? = null
     var onDismissed: (() -> Unit)? = null
 
     private var allApps: List<AppEntry> = emptyList()
     private var displayedApps: List<AppEntry> = emptyList()
     private var customOmniboxCommands: List<NeuralExtension> = emptyList()
+    private var appTags: Map<String, Set<String>> = emptyMap()
     private var prefs: LauncherPrefs = LauncherPrefs()
     private var tuning: TuningConfig = PerformanceAutoTuner.configFor(PerfProfile.BALANCED)
     private var currentCategory: AppCategory = AppCategory.ALL
+    private var selectedTag: String? = null
     private var currentQuery: String = ""
+    private var pendingOmniboxNote: String? = null
     private var isOpenState: Boolean = false
 
     private val searchRow: LinearLayout
@@ -84,11 +90,15 @@ class AppDrawerView(
     private val clearBtn: ImageView
     private val viewModeBtn: ImageView
     private val omniboxCard: LinearLayout
+    private val omniboxColorSwatch: View
     private val omniboxPrimary: TextView
     private val omniboxSecondary: TextView
+    private val omniboxActionTag: TextView
     private val quickCmdRow: LinearLayout
     private val chipScroller: HorizontalScrollView
     private val categoryChips = LinkedHashMap<AppCategory, TextView>()
+    private val tagScroller: HorizontalScrollView
+    private val tagChipRow: LinearLayout
     private val recyclerView: RecyclerView
     private val alphabetRail: AlphabetIndexRailView
     private val letterBubble: TextView
@@ -137,7 +147,7 @@ class AppDrawerView(
         }
 
         searchEdit = EditText(context).apply {
-            hint = "Приложения, 3500-15%, 100 km to mi…"
+            hint = "Поиск, #тег, #00E5FF, + заметка, 0xff…"
             setHintTextColor(UiKit.COLOR_TEXT_MUTED)
             setTextColor(UiKit.COLOR_TEXT_PRIMARY)
             textSize = 14f
@@ -183,7 +193,7 @@ class AppDrawerView(
         searchRow.addView(settingsBtn)
         mainCol.addView(searchRow)
 
-        // Instant Omnibox Result Card (Math % OR Unit Converter)
+        // Instant Power Omnibox Card (Hex Color Swatch / Base Converter / Date Calc / Quick Note / Math / Units)
         omniboxCard = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -195,29 +205,56 @@ class AppDrawerView(
             val p = UiKit.dp(context, 12f)
             setPadding(p, p, p, p)
         }
+        omniboxColorSwatch = View(context).apply {
+            visibility = View.GONE
+            val s = UiKit.dp(context, 34f)
+            layoutParams = LinearLayout.LayoutParams(s, s).apply {
+                marginEnd = UiKit.dp(context, 11f)
+            }
+        }
         val omniTextCol = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = UiKit.dp(context, 8f)
+            }
         }
         omniboxPrimary = TextView(context).apply {
-            textSize = 18f
+            textSize = 16.5f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(UiKit.COLOR_TEXT_PRIMARY)
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
         }
         omniboxSecondary = TextView(context).apply {
-            textSize = 12f
+            textSize = 11.5f
             setTextColor(UiKit.COLOR_TEXT_SECONDARY)
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, UiKit.dp(context, 2f), 0, 0)
         }
         omniTextCol.addView(omniboxPrimary)
         omniTextCol.addView(omniboxSecondary)
-        val copyTag = TextView(context).apply {
+        omniboxActionTag = TextView(context).apply {
             text = "Скопировать"
             textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(UiKit.COLOR_TEXT_SECONDARY)
+            val ph = UiKit.dp(context, 10f)
+            val pv = UiKit.dp(context, 6f)
+            setPadding(ph, pv, ph, pv)
         }
+        omniboxCard.addView(omniboxColorSwatch)
         omniboxCard.addView(omniTextCol)
-        omniboxCard.addView(copyTag)
+        omniboxCard.addView(omniboxActionTag)
         omniboxCard.setOnClickListener {
+            val note = pendingOmniboxNote
+            if (note != null) {
+                onAppendQuickNote?.invoke(note)
+                searchEdit.setText("")
+                hideKeyboard()
+                Toast.makeText(context, "Сохранено в быструю заметку", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             val raw = omniboxCard.tag as? String ?: return@setOnClickListener
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             cm?.setPrimaryClip(ClipData.newPlainText("omnibox", raw))
@@ -254,15 +291,29 @@ class AppDrawerView(
         chipScroller.addView(chipRow)
         mainCol.addView(chipScroller)
 
-        // List + Alphabet Rail Area
-        val bodyRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
+        // Kvaesitso-style #Tag Filter Chips Bar
+        tagScroller = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = UiKit.dp(context, 6f)
+            }
+        }
+        tagChipRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        tagScroller.addView(tagChipRow)
+        mainCol.addView(tagScroller)
+
+        // List + Niagara Wave Alphabet Rail Overlay Area (zero horizontal clipping for wave & 52dp lens)
+        val bodyFrame = FrameLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f)
+            clipChildren = false
+            clipToPadding = false
         }
 
         adapter = DrawerAdapter()
         recyclerView = RecyclerView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
+            layoutParams = FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+            clipToPadding = false
             setHasFixedSize(true)
             setItemViewCacheSize(24)
             itemAnimator = null
@@ -271,20 +322,26 @@ class AppDrawerView(
         }
 
         alphabetRail = AlphabetIndexRailView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(UiKit.dp(context, 26f), LayoutParams.MATCH_PARENT).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                UiKit.dp(context, 112f),
+                LayoutParams.MATCH_PARENT,
+                Gravity.END
+            ).apply {
                 topMargin = UiKit.dp(context, 6f)
                 bottomMargin = UiKit.dp(context, 6f)
             }
             onSectionSelected = { letter, _ ->
-                showLetterBubble(letter)
+                if (!waveEnabled || WindowAnimationController.isReducedMotion(context)) {
+                    showLetterBubble(letter)
+                }
                 scrollToSection(letter)
             }
             onTouchReleased = { letterBubble.visibility = View.GONE }
         }
 
-        bodyRow.addView(recyclerView)
-        bodyRow.addView(alphabetRail)
-        mainCol.addView(bodyRow)
+        bodyFrame.addView(recyclerView)
+        bodyFrame.addView(alphabetRail)
+        mainCol.addView(bodyFrame)
 
         // Footer Quick Actions during Search (External Browser & System Settings)
         searchFooter = LinearLayout(context).apply {
@@ -384,6 +441,7 @@ class AppDrawerView(
         }
 
         refreshChipStyles()
+        rebuildTagChips()
     }
 
     fun applyInsets(topPx: Int, bottomPx: Int) {
@@ -394,16 +452,26 @@ class AppDrawerView(
         apps: List<AppEntry>,
         nextPrefs: LauncherPrefs,
         nextTuning: TuningConfig,
-        neuralExtensions: List<NeuralExtension> = emptyList()
+        neuralExtensions: List<NeuralExtension> = emptyList(),
+        tags: Map<String, Set<String>> = emptyMap()
     ) {
         val layoutModeChanged = prefs.drawerGridMode != nextPrefs.drawerGridMode || prefs.gridCols != nextPrefs.gridCols
         allApps = apps
         prefs = nextPrefs
         tuning = nextTuning
+        appTags = tags
         customOmniboxCommands = neuralExtensions.filter { it.enabled && it.kind == ExtensionKind.OMNIBOX_COMMAND }
+
+        // If active tag was removed from all apps, fall back cleanly to #все
+        val activeTag = selectedTag
+        if (activeTag != null && tags.values.none { activeTag in it }) {
+            selectedTag = null
+        }
 
         setBackgroundColor(GlassStyleHelper.drawerBackdropColor(prefs))
         searchRow.background = GlassStyleHelper.surfaceBackground(context, prefs, radiusDp = 24f, ripple = false)
+        alphabetRail.accentColor = prefs.resolvedAccentColor
+        alphabetRail.waveEnabled = prefs.waveAlphabetRail && TactileSpringHelper.isMotionAllowed(context, tuning)
 
         viewModeBtn.setImageDrawable(
             ContextCompat.getDrawable(
@@ -420,6 +488,7 @@ class AppDrawerView(
             }
         }
         refreshChipStyles()
+        rebuildTagChips()
         applyFilterAndRefresh()
     }
 
@@ -502,6 +571,18 @@ class AppDrawerView(
         if (focusSearch || prefs.autoKeyboardInDrawer) {
             postDelayed({ showKeyboard() }, 90L)
         }
+
+        // Subtle GPU staggered entrance for first 12 visible drawer items (bypassed in ULTRA_LIGHT & Reduced Motion)
+        if (!fromInteractiveDrag && prefs.staggeredEntrances && TactileSpringHelper.isMotionAllowed(context, tuning)) {
+            recyclerView.post {
+                val visible = ArrayList<View>(12)
+                val count = minOf(recyclerView.childCount, 12)
+                for (i in 0 until count) {
+                    visible.add(recyclerView.getChildAt(i))
+                }
+                TactileSpringHelper.playStaggeredEntrance(visible, enabled = true)
+            }
+        }
     }
 
     /** Instant non-interruptive dismiss when dragging an app out of the Drawer onto the Home Grid. */
@@ -570,14 +651,26 @@ class AppDrawerView(
 
     private fun selectCategory(cat: AppCategory) {
         currentCategory = cat
+        selectedTag = null
         refreshChipStyles()
+        rebuildTagChips()
+        applyFilterAndRefresh()
+    }
+
+    private fun selectTag(tag: String?) {
+        selectedTag = tag
+        if (tag != null) {
+            currentCategory = AppCategory.ALL
+        }
+        refreshChipStyles()
+        rebuildTagChips()
         applyFilterAndRefresh()
     }
 
     private fun refreshChipStyles() {
         val accent = prefs.resolvedAccentColor
         for ((cat, view) in categoryChips) {
-            val active = cat == currentCategory
+            val active = selectedTag == null && cat == currentCategory
             view.setTextColor(if (active) UiKit.COLOR_OLED_BLACK else UiKit.COLOR_TEXT_SECONDARY)
             view.background = if (active) {
                 UiKit.roundedBg(accent, UiKit.dp(context, 16f).toFloat(), accent, UiKit.dp(context, 1f))
@@ -587,34 +680,138 @@ class AppDrawerView(
         }
     }
 
+    private fun rebuildTagChips() {
+        tagChipRow.removeAllViews()
+        val accent = prefs.resolvedAccentColor
+        val uniqueTags = appTags.values.flatten().distinct().sorted()
+
+        fun addTagPill(label: String, active: Boolean, accentHint: Boolean = false, onClick: () -> Unit) {
+            val pill = TextView(context).apply {
+                text = label
+                textSize = 11.5f
+                typeface = if (active || accentHint) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                setTextColor(
+                    when {
+                        active -> UiKit.COLOR_OLED_BLACK
+                        accentHint -> accent
+                        else -> UiKit.COLOR_TEXT_SECONDARY
+                    }
+                )
+                val ph = UiKit.dp(context, 11f)
+                val pv = UiKit.dp(context, 5f)
+                setPadding(ph, pv, ph, pv)
+                background = if (active) {
+                    UiKit.roundedBg(accent, UiKit.dp(context, 14f).toFloat(), accent, UiKit.dp(context, 1f))
+                } else {
+                    GlassStyleHelper.surfaceBackground(context, prefs, radiusDp = 14f, accentStroke = accentHint, ripple = true)
+                }
+                layoutParams = LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                    marginEnd = UiKit.dp(context, 6f)
+                }
+                setOnClickListener { onClick() }
+            }
+            tagChipRow.addView(pill)
+        }
+
+        addTagPill("#все", active = selectedTag == null) { selectTag(null) }
+        for (tag in uniqueTags) {
+            addTagPill("#$tag", active = selectedTag == tag) { selectTag(tag) }
+        }
+        addTagPill(if (uniqueTags.isEmpty()) "+ #тег" else "+", active = false, accentHint = true) {
+            onRequestAddTag?.invoke()
+        }
+    }
+
     private fun applyFilterAndRefresh() {
         val trimmed = currentQuery.trim()
         val accent = prefs.resolvedAccentColor
+        pendingOmniboxNote = null
 
-        // 1. Omnibox: Math (%) OR Unit Converter OR AI Custom Formula
-        val mathResult = MathEvaluator.evaluate(trimmed)
-        val unitResult = if (mathResult == null) UnitConverter.evaluate(trimmed) else null
-        val matchedNeuralCmd = matchCustomOmnibox(trimmed)
+        // 1. Power Omnibox: v5 Tools (Hex Color / Base Converter / Date Calc / Quick Note) + Math % + Unit Converter + AI Formula
+        val toolResult = QuickCommandEngine.evaluateTool(trimmed)
+        val mathResult = if (toolResult == null) MathEvaluator.evaluate(trimmed) else null
+        val unitResult = if (toolResult == null && mathResult == null) UnitConverter.evaluate(trimmed) else null
+        val matchedNeuralCmd = if (toolResult == null && mathResult == null && unitResult == null) {
+            matchCustomOmnibox(trimmed)
+        } else {
+            null
+        }
 
-        if (mathResult != null) {
+        fun styleActionTag(label: String, accentFill: Boolean) {
+            omniboxActionTag.text = label
+            if (accentFill) {
+                omniboxActionTag.setTextColor(UiKit.COLOR_OLED_BLACK)
+                omniboxActionTag.background = UiKit.roundedBg(accent, UiKit.dp(context, 10f).toFloat())
+            } else {
+                omniboxActionTag.setTextColor(UiKit.COLOR_TEXT_SECONDARY)
+                omniboxActionTag.background = UiKit.roundedBg(UiKit.COLOR_PILL, UiKit.dp(context, 10f).toFloat(), UiKit.COLOR_BORDER, 1)
+            }
+        }
+
+        if (toolResult != null) {
+            omniboxCard.visibility = View.VISIBLE
+            omniboxCard.tag = toolResult.copyValue
+            omniboxPrimary.text = toolResult.title
+            omniboxSecondary.text = toolResult.subtitle
+            val previewCol = toolResult.previewColor
+            if (previewCol != null) {
+                omniboxColorSwatch.visibility = View.VISIBLE
+                omniboxColorSwatch.background = UiKit.roundedBg(
+                    previewCol,
+                    UiKit.dp(context, 10f).toFloat(),
+                    Color.argb(140, 255, 255, 255),
+                    UiKit.dp(context, 1.5f)
+                )
+                omniboxCard.background = GlassStyleHelper.surfaceBackground(
+                    context = context,
+                    prefs = prefs,
+                    radiusDp = 14f,
+                    accentStroke = true,
+                    ripple = true,
+                    accentOverride = previewCol
+                )
+            } else {
+                omniboxColorSwatch.visibility = View.GONE
+                omniboxCard.background = GlassStyleHelper.surfaceBackground(
+                    context = context,
+                    prefs = prefs,
+                    radiusDp = 14f,
+                    accentStroke = true,
+                    ripple = true
+                )
+            }
+            if (toolResult.kind == OmniboxToolKind.QUICK_NOTE && !toolResult.noteToAppend.isNullOrBlank()) {
+                pendingOmniboxNote = toolResult.noteToAppend
+                styleActionTag("+ Сохранить", accentFill = true)
+            } else {
+                styleActionTag("Скопировать", accentFill = false)
+            }
+        } else if (mathResult != null) {
+            omniboxColorSwatch.visibility = View.GONE
             omniboxCard.visibility = View.VISIBLE
             omniboxCard.tag = mathResult
             omniboxPrimary.text = "= $mathResult"
             omniboxSecondary.text = "Калькулятор Black Launcher"
+            styleActionTag("Скопировать", accentFill = false)
             omniboxCard.background = GlassStyleHelper.surfaceBackground(context, prefs, radiusDp = 14f, accentStroke = true, ripple = true)
         } else if (unitResult != null) {
+            omniboxColorSwatch.visibility = View.GONE
             omniboxCard.visibility = View.VISIBLE
             omniboxCard.tag = unitResult.rawValue
             omniboxPrimary.text = "= ${unitResult.formattedOutput}"
             omniboxSecondary.text = "Конвертер: ${unitResult.formattedInput}"
+            styleActionTag("Скопировать", accentFill = false)
             omniboxCard.background = GlassStyleHelper.surfaceBackground(context, prefs, radiusDp = 14f, accentStroke = true, ripple = true)
         } else if (matchedNeuralCmd != null && matchedNeuralCmd.formulaOutput != null) {
+            omniboxColorSwatch.visibility = View.GONE
             omniboxCard.visibility = View.VISIBLE
             omniboxCard.tag = matchedNeuralCmd.formulaOutput
             omniboxPrimary.text = "= ${matchedNeuralCmd.formulaOutput}"
             omniboxSecondary.text = "ИИ-команда: ${matchedNeuralCmd.ext.title}"
+            styleActionTag("Скопировать", accentFill = false)
             omniboxCard.background = GlassStyleHelper.surfaceBackground(context, prefs, radiusDp = 14f, accentStroke = true, ripple = true)
         } else {
+            omniboxColorSwatch.visibility = View.GONE
             omniboxCard.visibility = View.GONE
         }
 
@@ -677,8 +874,11 @@ class AppDrawerView(
             quickCmdRow.visibility = View.GONE
         }
 
+        val activeTag = selectedTag
         val filtered = if (trimmed.isNotEmpty()) {
-            AppSearchEngine.search(allApps, trimmed)
+            AppSearchEngine.search(allApps, trimmed, appTags)
+        } else if (activeTag != null) {
+            AppSearchEngine.filterByTag(allApps.filter { !it.isHidden }, activeTag, appTags)
         } else {
             val visible = allApps.filter { !it.isHidden }
             when (currentCategory) {
@@ -701,9 +901,11 @@ class AppDrawerView(
         displayedApps = filtered
         adapter.submit(filtered, prefs)
 
-        val showRail = trimmed.isEmpty() && currentCategory == AppCategory.ALL && filtered.size >= 8
+        val showRail = trimmed.isEmpty() && activeTag == null && currentCategory == AppCategory.ALL && filtered.size >= 8
         chipScroller.visibility = if (trimmed.isEmpty()) View.VISIBLE else View.GONE
+        tagScroller.visibility = if (trimmed.isEmpty()) View.VISIBLE else View.GONE
         alphabetRail.visibility = if (showRail) View.VISIBLE else View.GONE
+        recyclerView.setPadding(0, 0, if (showRail) UiKit.dp(context, 28f) else 0, 0)
         if (showRail) {
             alphabetRail.setSections(filtered.map { it.sectionLetter }.distinct())
         }

@@ -43,7 +43,8 @@ sealed class HomeItem {
         override val cellY: Int,
         override val isDock: Boolean,
         val title: String,
-        val members: List<ComponentKey>
+        val members: List<ComponentKey>,
+        val isCoverFolder: Boolean = false
     ) : HomeItem() {
         override val spanX: Int = 1
         override val spanY: Int = 1
