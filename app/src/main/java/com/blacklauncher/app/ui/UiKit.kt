@@ -1,6 +1,8 @@
 package com.blacklauncher.app.ui
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -11,12 +13,15 @@ import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.net.Uri
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import com.blacklauncher.app.icons.IconMasker
 import com.blacklauncher.app.model.IconShape
 
@@ -34,6 +39,48 @@ object UiKit {
 
     fun dp(context: Context, dp: Float): Int =
         (dp * context.resources.displayMetrics.density + 0.5f).toInt()
+
+    fun uninstallOrOpenAppInfo(context: Context, packageName: String) {
+        val isNonRemovableSystem = runCatching {
+            val info = context.packageManager.getApplicationInfo(packageName, 0)
+            val isSys = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            val isUpdatedSys = (info.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+            isSys && !isUpdatedSys
+        }.getOrDefault(false)
+
+        if (isNonRemovableSystem) {
+            Toast.makeText(context, "Системное приложение — открываю свойства пакета", Toast.LENGTH_SHORT).show()
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", packageName, null)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+            }
+            return
+        }
+
+        val launched = runCatching {
+            @Suppress("DEPRECATION")
+            context.startActivity(
+                Intent(Intent.ACTION_DELETE, Uri.fromParts("package", packageName, null))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            true
+        }.getOrDefault(false)
+
+        if (!launched) {
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", packageName, null)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+            }
+        }
+    }
 
     fun roundedBg(
         fillColor: Int,

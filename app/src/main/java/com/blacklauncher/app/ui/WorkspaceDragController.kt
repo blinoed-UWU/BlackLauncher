@@ -71,6 +71,8 @@ class WorkspaceDragController(
     private var hoveredTopZone: TopDropZone = TopDropZone.NONE
     private var pendingEdgeDir: Int = 0
     private var topBarInsetPx: Int = 0
+    private val tempRootLoc = IntArray(2)
+    private val tempZoneRect = Rect()
 
     private val edgeScrollRunnable = Runnable {
         if (isDragging && pendingEdgeDir != 0) {
@@ -346,11 +348,10 @@ class WorkspaceDragController(
         positionGhost(rawX, rawY)
 
         // 1. Check Top Drop Target Bar using deterministic resting coordinates (never collides with Row 0)
-        val rootLoc = IntArray(2)
-        rootFrame.getLocationOnScreen(rootLoc)
-        val barTop = rootLoc[1] + topBarInsetPx + UiKit.dp(context, 4f)
+        rootFrame.getLocationOnScreen(tempRootLoc)
+        val barTop = tempRootLoc[1] + topBarInsetPx + UiKit.dp(context, 4f)
         val barBottom = barTop + UiKit.dp(context, 44f)
-        val nextZone = if (rawY >= rootLoc[1] && rawY <= barBottom) {
+        val nextZone = if (rawY >= tempRootLoc[1] && rawY <= barBottom) {
             detectTopZone(rawX)
         } else {
             TopDropZone.NONE
@@ -422,18 +423,16 @@ class WorkspaceDragController(
     }
 
     private fun positionGhost(rawX: Float, rawY: Float) {
-        val rootLoc = IntArray(2)
-        rootFrame.getLocationOnScreen(rootLoc)
-        ghostView.translationX = (rawX - rootLoc[0]) - ghostView.width / 2f
-        ghostView.translationY = (rawY - rootLoc[1]) - ghostView.height * 0.72f
+        rootFrame.getLocationOnScreen(tempRootLoc)
+        ghostView.translationX = (rawX - tempRootLoc[0]) - ghostView.width / 2f
+        ghostView.translationY = (rawY - tempRootLoc[1]) - ghostView.height * 0.72f
     }
 
     private fun detectTopZone(rawX: Float): TopDropZone {
         fun hits(view: View): Boolean {
             if (view.visibility != View.VISIBLE) return false
-            val r = Rect()
-            view.getGlobalVisibleRect(r)
-            return rawX >= r.left && rawX <= r.right
+            view.getGlobalVisibleRect(tempZoneRect)
+            return rawX >= tempZoneRect.left && rawX <= tempZoneRect.right
         }
         return when {
             hits(zoneRemove) -> TopDropZone.REMOVE

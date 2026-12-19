@@ -15,10 +15,11 @@ body:
     attributes:
       label: Область лаунчера
       options:
-        - "Фокус-экран и Focus Widget Stack"
-        - "Классическая сетка, Док и Cover Folders"
-        - "App Drawer, Wave-алфавит, #Теги и Omnibox"
-        - "Анимации, стекло (OLED/Glass) и Adaptive Accent"
+        - "2D Bento-карточки, Сетка, Док и Cover Folders"
+        - "Фокус-экран, расписания и Focus Widget Stack"
+        - "App Drawer, AI Handoff, Wave-алфавит, #Теги и Omnibox"
+        - "Ambient OLED Canvas, стекло (OLED/Glass) и Adaptive Accent"
+        - "Настройки v6, поиск, 1-тап пресеты и FPS/RAM HUD"
         - "ИИ-Студия (BlackExtensionPack v1)"
         - "Панель управления и жесты"
         - "Приватность, Hidden Vault и Бэкап"

@@ -28,10 +28,11 @@ class IconCache(private val context: Context) {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val iconDispatcher = Dispatchers.IO.limitedParallelism(2)
     private val scope = CoroutineScope(SupervisorJob() + iconDispatcher)
-    private val diskDir = File(context.cacheDir, "icons_v3").apply {
+    private val diskDir = File(context.cacheDir, "icons_v4").apply {
         mkdirs()
         File(context.cacheDir, "icons_v1").takeIf { it.exists() }?.deleteRecursively()
         File(context.cacheDir, "icons_v2").takeIf { it.exists() }?.deleteRecursively()
+        File(context.cacheDir, "icons_v3").takeIf { it.exists() }?.deleteRecursively()
     }
     private val iconPackManager = IconPackManager(context)
     private val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
@@ -55,7 +56,8 @@ class IconCache(private val context: Context) {
     }
 
     fun getCachedImmediate(entry: AppEntry, prefs: LauncherPrefs, requestedPx: Int): Bitmap? {
-        val key = buildCacheKey(entry, prefs, requestedPx)
+        val targetPx = requestedPx.coerceAtMost(currentScaleCapPx).coerceAtLeast(48)
+        val key = buildCacheKey(entry, prefs, targetPx)
         return memoryCache.get(key)
     }
 
@@ -106,11 +108,15 @@ class IconCache(private val context: Context) {
     fun trimMemory(level: Int) {
         when {
             level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE ||
-                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
-                level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> {
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
                 memoryCache.evictAll()
             }
-            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> {
+            level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> {
+                memoryCache.trimToSize((memoryCache.maxSize() * 3) / 4)
+            }
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE -> {
                 memoryCache.trimToSize(memoryCache.maxSize() / 2)
             }
         }
@@ -190,10 +196,10 @@ class IconCache(private val context: Context) {
         }
     }
 
-    private fun buildCacheKey(entry: AppEntry, prefs: LauncherPrefs, px: Int): String {
+    internal fun buildCacheKey(entry: AppEntry, prefs: LauncherPrefs, px: Int): String {
         val style = prefs.effectiveIconStyle
         val pack = if (style == IconStyle.ICON_PACK) prefs.iconPackPackage.orEmpty() else ""
-        return "${entry.key.flatten()}|${entry.versionCode}|${prefs.iconCornerPercent}|${style.ordinal}|$pack|$px"
+        return "${entry.key.flatten()}|${entry.versionCode}|${prefs.iconShape.ordinal}|${prefs.iconCornerPercent}|${style.ordinal}|$pack|$px"
     }
 
     private fun createMemoryCache(maxMb: Int): LruCache<String, Bitmap> {

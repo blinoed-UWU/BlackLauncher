@@ -62,6 +62,7 @@ class LauncherActivity : AppCompatActivity() {
     private lateinit var wallpaperDepth: WallpaperDepthController
 
     private lateinit var rootFrame: FrameLayout
+    private lateinit var ambientCanvasView: AmbientOledCanvasView
     private lateinit var workspaceTouch: WorkspaceTouchContainer
     private lateinit var workspaceColumn: LinearLayout
     private lateinit var defaultBanner: LinearLayout
@@ -74,17 +75,22 @@ class LauncherActivity : AppCompatActivity() {
     private lateinit var editOverviewBottomBar: LinearLayout
     private lateinit var liquidRippleOverlay: LiquidRippleOverlayView
     private lateinit var drawerView: AppDrawerView
+    private lateinit var devFpsHudView: DevFpsHudView
     private lateinit var anchoredPopup: AnchoredIconPopup
     private lateinit var dragController: WorkspaceDragController
     private lateinit var pagerAdapter: WorkspacePagerAdapter
 
     private val boundGrids = LinkedHashMap<Int, CellGridLayout>()
+    private val tempDockRect = Rect()
     private var topInsetPx: Int = 0
     private var bottomInsetPx: Int = 0
     private var powerReceiverRegistered = false
     private var hasPausedOnce = false
     private var isEditOverviewMode = false
+    private var isMultiSelectMode = false
+    private val multiSelectedItemIds = LinkedHashSet<Long>()
     private var dockHighlightedForDrop = false
+    private var drawerRevealFraction: Float = 0f
     private var lastSnap: UiSnapshot? = null
 
     private data class PendingWidgetBind(
@@ -122,6 +128,7 @@ class LauncherActivity : AppCompatActivity() {
                     anchoredPopup.isShowing -> anchoredPopup.dismiss()
                     dragController.isDragActive -> dragController.cancelDrag()
                     drawerView.isDrawerOpen -> drawerView.close()
+                    isMultiSelectMode -> setMultiSelectMode(false)
                     isEditOverviewMode -> setEditOverviewMode(false)
                     pager.currentItem != 0 -> pager.setCurrentItem(0, true)
                 }
@@ -151,6 +158,7 @@ class LauncherActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        devFpsHudView.setActivityResumed(true)
         if (hasPausedOnce) {
             WindowAnimationController.animateWorkspaceReEntry(
                 context = this,
@@ -158,11 +166,16 @@ class LauncherActivity : AppCompatActivity() {
                 style = repo.prefs.value.windowAnimStyle,
                 tuning = repo.tuning.value
             )
+            // Refresh Focus Schedule label & favorites when returning to Home after time elapsed
+            if (pagerAdapter.specAt(pager.currentItem) is PageSpec.Focus) {
+                pagerAdapter.notifyItemChanged(pager.currentItem)
+            }
         }
     }
 
     override fun onPause() {
         hasPausedOnce = true
+        devFpsHudView.setActivityResumed(false)
         anchoredPopup.dismiss()
         if (dragController.isDragActive) {
             dragController.cancelDrag()
@@ -251,6 +264,15 @@ class LauncherActivity : AppCompatActivity() {
         rootFrame = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
         }
+
+        // Spatial Ambient OLED Canvas layer mounted behind Workspace & ViewPager2 (0% idle CPU)
+        ambientCanvasView = AmbientOledCanvasView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        rootFrame.addView(ambientCanvasView)
 
         anchoredPopup = AnchoredIconPopup(rootFrame, repo)
 
@@ -372,6 +394,7 @@ class LauncherActivity : AppCompatActivity() {
 
                 override fun onPageScrolled(position: Int, positionOffset: Float, positionOffsetPixels: Int) {
                     val prefs = repo.prefs.value
+                    ambientCanvasView.setScrollOffset(position + positionOffset)
                     wallpaperDepth.updatePageParallax(
                         windowToken = rootFrame.windowToken,
                         position = position,
@@ -476,7 +499,7 @@ class LauncherActivity : AppCompatActivity() {
             )
             onLaunchApp = { entry, view ->
                 launchAppWithWindowAnim(entry, view)
-                close()
+                closeAfterLaunch()
             }
             onAddToDesktop = { entry ->
                 repo.addAppToDesktop(entry.key, preferredPage = currentClassicPageNumber())
@@ -492,15 +515,34 @@ class LauncherActivity : AppCompatActivity() {
             onAppendQuickNote = { note -> repo.appendQuickScratchpadNote(note) }
             onRequestAddTag = { FolderAndActionDialogs.showPickAppForTagging(this@LauncherActivity, repo) }
             onProgressChanged = { fraction ->
+                drawerRevealFraction = fraction
                 val s = 1f - 0.045f * fraction
                 workspaceColumn.scaleX = s
                 workspaceColumn.scaleY = s
                 workspaceColumn.alpha = 1f - 0.35f * fraction
                 GlassStyleHelper.applyBackdropBlur(workspaceTouch, repo.prefs.value, repo.tuning.value, fraction)
                 wallpaperDepth.setWallpaperZoom(rootFrame.windowToken, fraction * 0.55f, repo.prefs.value.usesSystemWallpaper)
+                syncDevFpsHud()
+            }
+            onDismissed = {
+                drawerRevealFraction = 0f
+                syncDevFpsHud()
             }
         }
         rootFrame.addView(drawerView, drawerIdx)
+
+        // Floating Developer FPS / RAM Telemetry HUD at Top-End (0 CPU when hidden or paused)
+        devFpsHudView = DevFpsHudView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.END
+            ).apply {
+                topMargin = UiKit.dp(this@LauncherActivity, 8f)
+                marginEnd = UiKit.dp(this@LauncherActivity, 14f)
+            }
+        }
+        rootFrame.addView(devFpsHudView)
 
         ViewCompat.setOnApplyWindowInsetsListener(rootFrame) { _, insets ->
             val sys = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -510,6 +552,10 @@ class LauncherActivity : AppCompatActivity() {
             workspaceColumn.setPadding(0, topInsetPx, 0, bottomInsetPx)
             drawerView.applyInsets(topInsetPx, maxOf(bottomInsetPx, ime.bottom))
             dragController.applyTopInset(topInsetPx)
+            (devFpsHudView.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+                lp.topMargin = topInsetPx + UiKit.dp(this@LauncherActivity, 8f)
+                devFpsHudView.layoutParams = lp
+            }
             insets
         }
     }
@@ -522,6 +568,7 @@ class LauncherActivity : AppCompatActivity() {
                 if (payload is DragPayload.FromDrawer && drawerView.isDrawerOpen) {
                     drawerView.closeForDrag()
                 }
+                syncDevFpsHud()
                 // Shift workspace gently downward so Row 0 icons stay clear of Top Drop Target Bar
                 pagerFrame.animate()
                     .translationY(UiKit.dp(this@LauncherActivity, 32f).toFloat())
@@ -585,13 +632,7 @@ class LauncherActivity : AppCompatActivity() {
                     }
                     TopDropZone.UNINSTALL -> {
                         val pkg = extractPackageName(payload) ?: return
-                        runCatching {
-                            @Suppress("DEPRECATION")
-                            startActivity(
-                                Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        }
+                        UiKit.uninstallOrOpenAppInfo(this@LauncherActivity, pkg)
                     }
                     TopDropZone.NONE -> Unit
                 }
@@ -644,6 +685,7 @@ class LauncherActivity : AppCompatActivity() {
                 activeVisibleGrid()?.clearDragHover()
                 setDockDropHighlight(false)
                 drawerView.finishDragCleanup()
+                syncDevFpsHud()
             }
         }
 
@@ -660,18 +702,16 @@ class LauncherActivity : AppCompatActivity() {
 
     private fun isPointInDock(rawX: Float, rawY: Float): Boolean {
         if (dockContainer.visibility != View.VISIBLE) return false
-        val rect = Rect()
-        if (!dockContainer.getGlobalVisibleRect(rect)) return false
-        return rawX >= rect.left && rawX <= rect.right &&
-            rawY >= rect.top - UiKit.dp(this, 10f) && rawY <= rect.bottom + UiKit.dp(this, 12f)
+        if (!dockContainer.getGlobalVisibleRect(tempDockRect)) return false
+        return rawX >= tempDockRect.left && rawX <= tempDockRect.right &&
+            rawY >= tempDockRect.top - UiKit.dp(this, 10f) && rawY <= tempDockRect.bottom + UiKit.dp(this, 12f)
     }
 
     private fun mapRawXToDockSlot(rawX: Float): Int {
-        val rect = Rect()
-        dockContainer.getGlobalVisibleRect(rect)
-        val slots = repo.prefs.value.dockSlotCount.coerceIn(4, 6)
-        val w = rect.width().coerceAtLeast(1).toFloat()
-        val frac = ((rawX - rect.left) / w).coerceIn(0f, 0.999f)
+        dockContainer.getGlobalVisibleRect(tempDockRect)
+        val slots = repo.prefs.value.dockSlotCount.coerceIn(4, 7)
+        val w = tempDockRect.width().coerceAtLeast(1).toFloat()
+        val frac = ((rawX - tempDockRect.left) / w).coerceIn(0f, 0.999f)
         return (frac * slots).toInt().coerceIn(0, slots - 1)
     }
 
@@ -690,6 +730,10 @@ class LauncherActivity : AppCompatActivity() {
         if (isEditOverviewMode == enabled) return
         isEditOverviewMode = enabled
         anchoredPopup.dismiss()
+        if (!enabled) {
+            isMultiSelectMode = false
+            multiSelectedItemIds.clear()
+        }
 
         val prefs = repo.prefs.value
         val targetScale = if (enabled) 0.84f else 1f
@@ -714,7 +758,10 @@ class LauncherActivity : AppCompatActivity() {
             null
         }
 
-        boundGrids.values.forEach { it.setEditOverviewMode(enabled) }
+        boundGrids.values.forEach {
+            it.setEditOverviewMode(enabled)
+            it.setMultiSelectState(isMultiSelectMode, multiSelectedItemIds)
+        }
         wallpaperDepth.setWallpaperZoom(rootFrame.windowToken, if (enabled) 0.42f else 0f, prefs.usesSystemWallpaper)
 
         if (enabled) {
@@ -726,6 +773,63 @@ class LauncherActivity : AppCompatActivity() {
             editOverviewTopBar.visibility = View.GONE
             editOverviewBottomBar.visibility = View.GONE
             dockContainer.visibility = if (prefs.showDock) View.VISIBLE else View.GONE
+        }
+        syncDevFpsHud()
+    }
+
+    private fun syncDevFpsHud() {
+        val prefs = repo.prefs.value
+        val tuning = repo.tuning.value
+        val drawerVisible = drawerView.isDrawerOpen || drawerRevealFraction > 0.04f
+        val showHud = prefs.showFpsRamHud &&
+            !isEditOverviewMode &&
+            !drawerVisible &&
+            !dragController.isDragActive
+        devFpsHudView.configure(
+            enabled = showHud,
+            profile = tuning.profile,
+            accentColor = prefs.resolvedAccentColor
+        )
+    }
+
+    private fun setMultiSelectMode(active: Boolean) {
+        if (active && repo.prefs.value.desktopLocked) {
+            Toast.makeText(this, "Рабочий стол закреплён — сними замок сверху", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (active && pagerAdapter.specAt(pager.currentItem) is PageSpec.Focus) {
+            val classicIdx = pagerAdapter.firstClassicIndex()
+            if (classicIdx >= 0) {
+                pager.setCurrentItem(classicIdx, true)
+            } else {
+                Toast.makeText(this, "Мультивыбор доступен на классических рабочих столах", Toast.LENGTH_SHORT).show()
+                return
+            }
+        }
+        isMultiSelectMode = active
+        if (!active) {
+            multiSelectedItemIds.clear()
+        } else {
+            Toast.makeText(this, "Тапни по приложениям на столе для мультивыбора", Toast.LENGTH_SHORT).show()
+        }
+        val snapshotSet = multiSelectedItemIds.toSet()
+        boundGrids.values.forEach { it.setMultiSelectState(isMultiSelectMode, snapshotSet) }
+        if (isEditOverviewMode) {
+            rebuildEditOverviewBars()
+        }
+    }
+
+    private fun toggleMultiSelectedItem(itemId: Long) {
+        if (!isMultiSelectMode) return
+        if (itemId in multiSelectedItemIds) {
+            multiSelectedItemIds.remove(itemId)
+        } else {
+            multiSelectedItemIds.add(itemId)
+        }
+        val snapshotSet = multiSelectedItemIds.toSet()
+        boundGrids.values.forEach { it.setMultiSelectState(true, snapshotSet) }
+        if (isEditOverviewMode) {
+            rebuildEditOverviewBars()
         }
     }
 
@@ -803,51 +907,146 @@ class LauncherActivity : AppCompatActivity() {
             (layoutParams as LinearLayout.LayoutParams).marginEnd = 0
         })
 
-        // Bottom 4-Pill VoidLauncher Editor Bar
+        // Bottom Bar: Contextual Multi-Select Batch Toolbar OR VoidLauncher's 4 Pillars
         editOverviewBottomBar.removeAllViews()
+        if (isMultiSelectMode) {
+            val count = multiSelectedItemIds.size
+            fun batchBtn(
+                label: String,
+                primary: Boolean = false,
+                enabledVisual: Boolean = true,
+                addMarginStart: Boolean = false,
+                onClick: () -> Unit
+            ): TextView = TextView(this).apply {
+                text = label
+                textSize = 12.5f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(
+                    when {
+                        primary && enabledVisual -> UiKit.COLOR_OLED_BLACK
+                        !enabledVisual -> UiKit.COLOR_TEXT_MUTED
+                        else -> UiKit.COLOR_TEXT_PRIMARY
+                    }
+                )
+                val ph = UiKit.dp(this@LauncherActivity, 10f)
+                val pv = UiKit.dp(this@LauncherActivity, 12f)
+                setPadding(ph, pv, ph, pv)
+                background = if (primary && enabledVisual) {
+                    UiKit.rippleRounded(accent, UiKit.dp(this@LauncherActivity, 15f).toFloat(), accent, 1)
+                } else {
+                    GlassStyleHelper.surfaceBackground(this@LauncherActivity, prefs, radiusDp = 15f, accentStroke = enabledVisual)
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    UiKit.dp(this@LauncherActivity, 56f),
+                    if (label == "Отмена") 0.72f else 1.14f
+                ).apply {
+                    if (addMarginStart) marginStart = UiKit.dp(this@LauncherActivity, 6f)
+                }
+                setOnClickListener { onClick() }
+            }
+
+            editOverviewBottomBar.addView(
+                batchBtn("В одну папку ($count)", primary = true, enabledVisual = count >= 2, addMarginStart = false) {
+                    if (count < 2) {
+                        Toast.makeText(this, "Выбери минимум 2 элемента для объединения в папку", Toast.LENGTH_SHORT).show()
+                    } else {
+                        val ids = multiSelectedItemIds.toSet()
+                        repo.groupHomeItemsIntoFolder(ids, "Папка")
+                        setMultiSelectMode(false)
+                        Toast.makeText(this, "Создана папка из $count элементов", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+            editOverviewBottomBar.addView(
+                batchBtn("На след. стол", primary = false, enabledVisual = count >= 1, addMarginStart = true) {
+                    if (count < 1) {
+                        Toast.makeText(this, "Сначала отметь элементы тапом", Toast.LENGTH_SHORT).show()
+                    } else {
+                        val ids = multiSelectedItemIds.toSet()
+                        val targetPage = currentClassicPageNumber() + 1
+                        repo.moveItemsToPage(ids, targetPage)
+                        setMultiSelectMode(false)
+                        pager.post {
+                            val nextIdx = (pager.currentItem + 1).coerceAtMost((pagerAdapter.itemCount - 1).coerceAtLeast(0))
+                            pager.setCurrentItem(nextIdx, true)
+                        }
+                        Toast.makeText(this, "Перенесено на стол $targetPage ($count шт.)", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+            editOverviewBottomBar.addView(
+                batchBtn("Отмена", primary = false, enabledVisual = true, addMarginStart = true) {
+                    setMultiSelectMode(false)
+                }
+            )
+            return
+        }
+
         fun bottomAction(title: String, subtitle: String, addMarginStart: Boolean, onClick: () -> Unit) {
             val pill = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                val p = UiKit.dp(this@LauncherActivity, 8f)
+                val p = UiKit.dp(this@LauncherActivity, 6f)
                 setPadding(p, p, p, p)
                 background = GlassStyleHelper.surfaceBackground(this@LauncherActivity, prefs, radiusDp = 16f, accentStroke = false)
                 layoutParams = LinearLayout.LayoutParams(0, UiKit.dp(this@LauncherActivity, 60f), 1f).apply {
-                    if (addMarginStart) marginStart = UiKit.dp(this@LauncherActivity, 7f)
+                    if (addMarginStart) marginStart = UiKit.dp(this@LauncherActivity, 6f)
                 }
                 setOnClickListener { onClick() }
             }
             pill.addView(TextView(this).apply {
                 text = title
-                textSize = 12.5f
+                textSize = 11.5f
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(UiKit.COLOR_TEXT_PRIMARY)
+                gravity = Gravity.CENTER
                 maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
             })
             pill.addView(TextView(this).apply {
                 text = subtitle
-                textSize = 10f
+                textSize = 9.5f
                 setTextColor(accent)
+                gravity = Gravity.CENTER
                 maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
             })
             editOverviewBottomBar.addView(pill)
         }
 
-        bottomAction("Виджеты", "Сетка/Фокус", false) {
-            val targetPage = if (isFocus) 0 else (spec as? PageSpec.Classic)?.pageNumber ?: 1
-            launchWidgetPicker(targetPage, isFocusSlot = isFocus)
-        }
-        bottomAction("Стекло", "Обои и Блюр", true) {
+        // VoidLauncher 4 Pillars: 1. Ателье и Фон · 2. Выбрать несколько · 3. Виджеты и ИИ · 4. Настройки
+        bottomAction("Ателье и Фон", "Стекло · Холст", false) {
             WorkspaceCustomizeSheets.showGlassAndWallpaperSheet(this, repo) {
                 runCatching { startActivity(Intent(Intent.ACTION_SET_WALLPAPER)) }
             }
         }
-        bottomAction("Часы/Стиль", "Иконки и Док", true) {
-            WorkspaceCustomizeSheets.showClockAndIconsSheet(this, repo)
+        bottomAction("Выбрать неск.", "Папка · Перенос", true) {
+            setMultiSelectMode(true)
         }
-        bottomAction("ИИ-Студия", "Новые функции", true) {
+        bottomAction("Виджеты и ИИ", "Виджет · Студия", true) {
+            WorkspaceCustomizeSheets.showWidgetsAndAiSheet(
+                context = this,
+                accentColor = accent,
+                onPickSystemWidget = {
+                    val targetPage = if (isFocus) 0 else (spec as? PageSpec.Classic)?.pageNumber ?: 1
+                    launchWidgetPicker(targetPage, isFocusSlot = isFocus)
+                },
+                onOpenNeuralStudio = {
+                    setEditOverviewMode(false)
+                    openNeuralStudio()
+                },
+                onOpenClockAndStyle = {
+                    WorkspaceCustomizeSheets.showClockAndIconsSheet(this, repo)
+                }
+            )
+        }
+        bottomAction("Настройки", "Все параметры", true) {
             setEditOverviewMode(false)
-            openNeuralStudio()
+            openSettings()
         }
     }
 
@@ -952,6 +1151,12 @@ class LauncherActivity : AppCompatActivity() {
                 lastSnap = snap
                 applyWindowMode(snap.prefs)
                 applyOrientationSetting(snap.prefs)
+                ambientCanvasView.setStyle(
+                    style = snap.prefs.ambientCanvasStyle,
+                    accent = snap.prefs.resolvedAccentColor,
+                    profile = snap.tuning.profile
+                )
+                syncDevFpsHud()
                 liquidRippleOverlay.motionEnabled = TactileSpringHelper.isMotionAllowed(this@LauncherActivity, snap.tuning)
                 pager.setPageTransformer(
                     WindowAnimationController.createWorkspacePageTransformer(
@@ -1095,18 +1300,26 @@ class LauncherActivity : AppCompatActivity() {
         if (!snap.prefs.showDock) return
 
         val dockHeightDp = if (snap.prefs.showDockLabels) 82f else 74f
+        val desiredBottomMarginPx = UiKit.dp(this, snap.prefs.dockMarginBottomDp.coerceIn(2, 28).toFloat())
+        val desiredHeightPx = UiKit.dp(this, dockHeightDp)
         val dockLp = dockContainer.layoutParams as? LinearLayout.LayoutParams
-        if (dockLp != null && dockLp.height != UiKit.dp(this, dockHeightDp)) {
-            dockLp.height = UiKit.dp(this, dockHeightDp)
+        if (dockLp != null && (dockLp.height != desiredHeightPx || dockLp.bottomMargin != desiredBottomMarginPx)) {
+            dockLp.height = desiredHeightPx
+            dockLp.bottomMargin = desiredBottomMarginPx
             dockContainer.layoutParams = dockLp
         }
         dockContainer.background = GlassStyleHelper.dockBackground(this, snap.prefs, highlighted = dockHighlightedForDrop)
 
         dockRow.removeAllViews()
-        val maxSlots = snap.prefs.dockSlotCount.coerceIn(4, 6)
+        val maxSlots = snap.prefs.dockSlotCount.coerceIn(4, 7)
         val dockItems = snap.homeItems.filter { it.isDock }.sortedBy { it.cellX }.take(maxSlots)
-        val baseDp = if (maxSlots >= 6) 40f else 46f
-        val scaledDp = (baseDp * (snap.prefs.iconScalePercent / 100f)).coerceIn(34f, 54f)
+        val baseDp = when {
+            maxSlots >= 7 -> 36f
+            maxSlots == 6 -> 40f
+            else -> 46f
+        }
+        val dockScale = (snap.prefs.iconScalePercent / 100f) * (snap.prefs.dockIconScalePercent.coerceIn(80, 120) / 100f)
+        val scaledDp = (baseDp * dockScale).coerceIn(28f, 56f)
         val iconPx = UiKit.dp(this, scaledDp)
         val showDots = snap.prefs.effectiveShowDots
         val accent = snap.prefs.resolvedAccentColor
@@ -1146,14 +1359,29 @@ class LauncherActivity : AppCompatActivity() {
         }
 
         if (dockRow.childCount < maxSlots) {
-            val allAppsTile = UiKit.buildIconTile(this, (scaledDp - 4f).coerceAtLeast(34f), showLabel = snap.prefs.showDockLabels)
+            val allAppsTile = UiKit.buildIconTile(this, (scaledDp - 3f).coerceAtLeast(28f), showLabel = snap.prefs.showDockLabels)
             allAppsTile.label.text = "Меню"
-            allAppsTile.icon.setImageResource(R.drawable.ic_grid_view)
-            allAppsTile.icon.setPadding(UiKit.dp(this, 9f), UiKit.dp(this, 9f), UiKit.dp(this, 9f), UiKit.dp(this, 9f))
-            allAppsTile.icon.background = GlassStyleHelper.surfaceBackground(this, snap.prefs, radiusDp = 14f, ripple = false)
+            val gridDrawable = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_grid_view)?.mutate()
+            if (gridDrawable != null) {
+                androidx.core.graphics.drawable.DrawableCompat.setTint(
+                    gridDrawable,
+                    if (snap.prefs.dockAccentTint) accent else UiKit.COLOR_TEXT_PRIMARY
+                )
+                allAppsTile.icon.setImageDrawable(gridDrawable)
+            } else {
+                allAppsTile.icon.setImageResource(R.drawable.ic_grid_view)
+            }
+            allAppsTile.icon.setPadding(UiKit.dp(this, 8f), UiKit.dp(this, 8f), UiKit.dp(this, 8f), UiKit.dp(this, 8f))
+            allAppsTile.icon.background = GlassStyleHelper.surfaceBackground(
+                this,
+                snap.prefs,
+                radiusDp = 14f,
+                accentStroke = snap.prefs.dockAccentTint,
+                ripple = false
+            )
             allAppsTile.root.setOnClickListener { drawerView.open(focusSearch = false) }
             allAppsTile.root.setOnLongClickListener {
-                setEditOverviewMode(true)
+                this@LauncherActivity.setEditOverviewMode(true)
                 true
             }
             TactileSpringHelper.attachPressSpring(allAppsTile.root) {
@@ -1352,6 +1580,9 @@ class LauncherActivity : AppCompatActivity() {
                     onOpenFavoritesSetup = {
                         FolderAndActionDialogs.showFavoritesMultiPicker(this@LauncherActivity, repo)
                     }
+                    onSelectFocusProfileMode = { mode ->
+                        repo.updatePrefs { it.copy(focusProfileMode = mode) }
+                    }
                     onOpenQuickNote = {
                         FolderAndActionDialogs.showQuickNoteEditor(this@LauncherActivity, repo)
                     }
@@ -1421,7 +1652,11 @@ class LauncherActivity : AppCompatActivity() {
                         )
                     }
                     onLongPressFolder = { folder, anchorView ->
-                        anchoredPopup.showForFolder(anchorView, folder) {
+                        anchoredPopup.showForFolder(
+                            anchorView = anchorView,
+                            folder = folder,
+                            onRequestManualResize = { startManualResizeForItem(folder.id) }
+                        ) {
                             FolderAndActionDialogs.showFolderDialog(
                                 context = this@LauncherActivity,
                                 repo = repo,
@@ -1436,8 +1671,16 @@ class LauncherActivity : AppCompatActivity() {
                     onEmptyTapAt = { rx, ry -> triggerLiquidRippleIfEnabled(rx, ry) }
                     onDoubleTapEmpty = { handleDoubleTapAction() }
                     onLongPressEmpty = { this@LauncherActivity.setEditOverviewMode(true) }
+                    onToggleMultiSelectItem = { itemId -> toggleMultiSelectedItem(itemId) }
                     onResizeWidgetBounds = { itemId, nx, ny, sx, sy ->
-                        repo.resizeWidgetBounds(itemId, nx, ny, sx, sy)
+                        val ok = repo.resizeHomeItemBounds(itemId, nx, ny, sx, sy)
+                        if (!ok) {
+                            Toast.makeText(
+                                this@LauncherActivity,
+                                "Недостаточно свободных ячеек рядом",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                     onRemoveWidget = { widget -> removeWidgetAndReleaseId(widget) }
                     onRemoveNeuralWidget = { nw -> repo.removeHomeItem(nw.id) }
@@ -1463,7 +1706,8 @@ class LauncherActivity : AppCompatActivity() {
                         mediaSnapshot = s.media,
                         neuralExtensions = s.neuralExtensions,
                         neuralHost = createNeuralActionHost(),
-                        tuning = s.tuning
+                        tuning = s.tuning,
+                        appTags = s.appTags
                     )
                 }
                 is PageSpec.Classic -> {
@@ -1474,6 +1718,7 @@ class LauncherActivity : AppCompatActivity() {
                     }
                     val neuralMap = s.neuralExtensions.associateBy { it.id }
                     grid.setEditOverviewMode(isEditOverviewMode)
+                    grid.setMultiSelectState(isMultiSelectMode, multiSelectedItemIds)
                     grid.bindPage(spec.pageNumber, s.prefs, pageItems, appMap, neuralMap)
                 }
             }

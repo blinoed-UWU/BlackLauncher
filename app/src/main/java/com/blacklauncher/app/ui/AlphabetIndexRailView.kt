@@ -25,6 +25,7 @@ class AlphabetIndexRailView(context: Context) : View(context) {
 
     var onSectionSelected: ((section: String, fingerY: Float) -> Unit)? = null
     var onTouchReleased: (() -> Unit)? = null
+    var hapticsEnabled: Boolean = true
 
     var waveEnabled: Boolean = true
         set(value) {
@@ -264,7 +265,9 @@ class AlphabetIndexRailView(context: Context) : View(context) {
         if (idx != activeIndex) {
             activeIndex = idx
             lastActiveIndex = idx
-            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            if (hapticsEnabled) {
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
         }
         invalidate()
         onSectionSelected?.invoke(sections[idx], y)

@@ -4,10 +4,12 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import com.blacklauncher.app.model.AppFocusBucket
 import com.blacklauncher.app.model.ComponentKey
 import com.blacklauncher.app.model.HomeItem
 import com.blacklauncher.app.neural.ExtensionKind
 import com.blacklauncher.app.neural.NeuralExtension
+import com.blacklauncher.app.util.GridCollisionHelper
 import java.util.Locale
 
 class LauncherDatabase(context: Context) :
@@ -58,7 +60,8 @@ class LauncherDatabase(context: Context) :
                 is_favorite INTEGER NOT NULL DEFAULT 0,
                 favorite_rank INTEGER NOT NULL DEFAULT 0,
                 launch_count INTEGER NOT NULL DEFAULT 0,
-                last_launch_ms INTEGER NOT NULL DEFAULT 0
+                last_launch_ms INTEGER NOT NULL DEFAULT 0,
+                focus_profile TEXT NOT NULL DEFAULT 'ANY'
             )
             """.trimIndent()
         )
@@ -131,12 +134,23 @@ class LauncherDatabase(context: Context) :
             }
             runCatching { createAppTagsTable(db) }
         }
+        if (oldVersion < 5) {
+            if (!hasColumn(db, "app_overrides", "focus_profile")) {
+                runCatching {
+                    db.execSQL("ALTER TABLE app_overrides ADD COLUMN focus_profile TEXT NOT NULL DEFAULT 'ANY'")
+                }
+            }
+        }
     }
 
     fun loadAllOverrides(): Map<ComponentKey, AppOverrideRecord> {
         val result = HashMap<ComponentKey, AppOverrideRecord>()
         readableDatabase.rawQuery(
-            "SELECT component_key, custom_label, is_hidden, is_favorite, favorite_rank, launch_count FROM app_overrides",
+            """
+            SELECT component_key, custom_label, is_hidden, is_favorite,
+                   favorite_rank, launch_count, last_launch_ms, focus_profile
+            FROM app_overrides
+            """.trimIndent(),
             null
         ).use { c ->
             while (c.moveToNext()) {
@@ -147,7 +161,9 @@ class LauncherDatabase(context: Context) :
                     isHidden = c.getInt(2) != 0,
                     isFavorite = c.getInt(3) != 0,
                     favoriteRank = c.getInt(4),
-                    launchCount = c.getInt(5)
+                    launchCount = c.getInt(5),
+                    lastLaunchMs = c.getLong(6),
+                    focusProfile = AppFocusBucket.fromRaw(c.getString(7))
                 )
             }
         }
@@ -162,9 +178,41 @@ class LauncherDatabase(context: Context) :
             put("is_favorite", if (record.isFavorite) 1 else 0)
             put("favorite_rank", record.favoriteRank)
             put("launch_count", record.launchCount)
-            put("last_launch_ms", System.currentTimeMillis())
+            put("last_launch_ms", record.lastLaunchMs)
+            put("focus_profile", record.focusProfile.name)
         }
         writableDatabase.insertWithOnConflict("app_overrides", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    /**
+     * Single-row primary-key launch counter increment without scanning `app_overrides`
+     * or clobbering `custom_label`, `is_hidden`, `is_favorite`, `favorite_rank`, or `focus_profile`.
+     * Uses `CONFLICT_IGNORE` + `UPDATE` for 100% SQLite 3.18+ compatibility (Android 8.0 API 26+).
+     */
+    fun incrementLaunchCount(key: ComponentKey, nowMs: Long = System.currentTimeMillis()) {
+        val flatKey = key.flatten()
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val seedCv = ContentValues().apply {
+                put("component_key", flatKey)
+                putNull("custom_label")
+                put("is_hidden", 0)
+                put("is_favorite", 0)
+                put("favorite_rank", 0)
+                put("launch_count", 0)
+                put("last_launch_ms", 0L)
+                put("focus_profile", AppFocusBucket.ANY.name)
+            }
+            db.insertWithOnConflict("app_overrides", null, seedCv, SQLiteDatabase.CONFLICT_IGNORE)
+            db.execSQL(
+                "UPDATE app_overrides SET launch_count = launch_count + 1, last_launch_ms = ? WHERE component_key = ?",
+                arrayOf<Any>(nowMs, flatKey)
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun loadAllHomeItems(): List<HomeItem> {
@@ -210,7 +258,21 @@ class LauncherDatabase(context: Context) :
                 when (type) {
                     "APP" -> {
                         val key = compKeyStr?.let { ComponentKey.parse(it) } ?: continue
-                        items.add(HomeItem.AppShortcut(id, page, cellX, cellY, isDock, key, title))
+                        val sx = if (isDock) 1 else spanX.coerceIn(1, GridCollisionHelper.MAX_BENTO_SPAN_X)
+                        val sy = if (isDock) 1 else spanY.coerceIn(1, GridCollisionHelper.MAX_BENTO_SPAN_Y)
+                        items.add(
+                            HomeItem.AppShortcut(
+                                id = id,
+                                page = page,
+                                cellX = cellX,
+                                cellY = cellY,
+                                isDock = isDock,
+                                key = key,
+                                customTitle = title,
+                                spanX = sx,
+                                spanY = sy
+                            )
+                        )
                     }
                     "SHORTCUT" -> {
                         if (!compKeyStr.isNullOrEmpty() && !shortcutId.isNullOrEmpty()) {
@@ -230,6 +292,8 @@ class LauncherDatabase(context: Context) :
                     }
                     "FOLDER" -> {
                         val members = folderMembers[id].orEmpty()
+                        val sx = if (isDock) 1 else spanX.coerceIn(1, GridCollisionHelper.MAX_BENTO_SPAN_X)
+                        val sy = if (isDock) 1 else spanY.coerceIn(1, GridCollisionHelper.MAX_BENTO_SPAN_Y)
                         items.add(
                             HomeItem.Folder(
                                 id = id,
@@ -239,7 +303,9 @@ class LauncherDatabase(context: Context) :
                                 isDock = isDock,
                                 title = title?.takeIf { it.isNotBlank() } ?: "Папка",
                                 members = members,
-                                isCoverFolder = isCover
+                                isCoverFolder = isCover,
+                                spanX = sx,
+                                spanY = sy
                             )
                         )
                     }
@@ -485,7 +551,8 @@ class LauncherDatabase(context: Context) :
                     put("is_favorite", if (o.isFavorite) 1 else 0)
                     put("favorite_rank", o.favoriteRank)
                     put("launch_count", o.launchCount)
-                    put("last_launch_ms", System.currentTimeMillis())
+                    put("last_launch_ms", o.lastLaunchMs)
+                    put("focus_profile", o.focusProfile.name)
                 }
                 db.insert("app_overrides", null, cv)
             }
@@ -537,12 +604,14 @@ class LauncherDatabase(context: Context) :
     private fun contentValuesFor(item: HomeItem): ContentValues = ContentValues().apply {
         when (item) {
             is HomeItem.AppShortcut -> {
+                val sx = if (item.isDock) 1 else item.spanX.coerceIn(1, GridCollisionHelper.MAX_BENTO_SPAN_X)
+                val sy = if (item.isDock) 1 else item.spanY.coerceIn(1, GridCollisionHelper.MAX_BENTO_SPAN_Y)
                 put("item_type", "APP")
                 put("page", item.page)
                 put("cell_x", item.cellX)
                 put("cell_y", item.cellY)
-                put("span_x", 1)
-                put("span_y", 1)
+                put("span_x", sx)
+                put("span_y", sy)
                 put("is_dock", if (item.isDock) 1 else 0)
                 put("is_focus_slot", 0)
                 put("component_key", item.key.flatten())
@@ -569,12 +638,14 @@ class LauncherDatabase(context: Context) :
                 put("is_cover", 0)
             }
             is HomeItem.Folder -> {
+                val sx = if (item.isDock) 1 else item.spanX.coerceIn(1, GridCollisionHelper.MAX_BENTO_SPAN_X)
+                val sy = if (item.isDock) 1 else item.spanY.coerceIn(1, GridCollisionHelper.MAX_BENTO_SPAN_Y)
                 put("item_type", "FOLDER")
                 put("page", item.page)
                 put("cell_x", item.cellX)
                 put("cell_y", item.cellY)
-                put("span_x", 1)
-                put("span_y", 1)
+                put("span_x", sx)
+                put("span_y", sy)
                 put("is_dock", if (item.isDock) 1 else 0)
                 put("is_focus_slot", 0)
                 putNull("component_key")
@@ -633,7 +704,7 @@ class LauncherDatabase(context: Context) :
 
     companion object {
         private const val DB_NAME = "black_launcher.db"
-        private const val DB_VERSION = 4
+        const val DB_VERSION = 5
         const val MAX_TAG_LENGTH = 20
 
         fun normalizeTag(raw: String): String? {

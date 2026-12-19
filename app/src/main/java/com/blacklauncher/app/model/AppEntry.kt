@@ -14,7 +14,8 @@ data class AppEntry(
     val notificationCount: Int = 0,
     val notificationPreview: String? = null,
     val versionCode: Long = 0L,
-    val category: AppCategory = AppCategory.TOOLS
+    val category: AppCategory = AppCategory.TOOLS,
+    val focusBucket: AppFocusBucket = AppFocusBucket.ANY
 ) {
     val displayLabel: String
         get() = customLabel?.takeIf { it.isNotBlank() } ?: label

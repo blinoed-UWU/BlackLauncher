@@ -13,6 +13,7 @@ import android.text.Editable
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -51,6 +52,7 @@ import com.blacklauncher.app.search.QuickCommandEngine
 import com.blacklauncher.app.search.UnitConverter
 import com.blacklauncher.app.util.JsonCodec
 import com.blacklauncher.app.util.JsonValue
+import com.blacklauncher.app.util.SearchHandoffHelper
 import java.util.Locale
 
 class AppDrawerView(
@@ -94,6 +96,10 @@ class AppDrawerView(
     private val omniboxPrimary: TextView
     private val omniboxSecondary: TextView
     private val omniboxActionTag: TextView
+    private val aiHandoffRow: LinearLayout
+    private val askAiBtn: TextView
+    private val webHandoffBtn: TextView
+    private val sysHandoffBtn: TextView
     private val quickCmdRow: LinearLayout
     private val chipScroller: HorizontalScrollView
     private val categoryChips = LinkedHashMap<AppCategory, TextView>()
@@ -102,10 +108,11 @@ class AppDrawerView(
     private val recyclerView: RecyclerView
     private val alphabetRail: AlphabetIndexRailView
     private val letterBubble: TextView
-    private val searchFooter: LinearLayout
-    private val webSearchBtn: TextView
-    private val sysSettingsBtn: TextView
     private val adapter: DrawerAdapter
+
+    private var wasAtTopEdge: Boolean = true
+    private var wasAtBottomEdge: Boolean = false
+    private var scrollActivelyMoving: Boolean = false
 
     val isDrawerOpen: Boolean
         get() = isOpenState
@@ -262,6 +269,82 @@ class AppDrawerView(
         }
         mainCol.addView(omniboxCard)
 
+        // Zero-Internet External AI & Web Search Handoff Strip (0 INTERNET permission)
+        aiHandoffRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                topMargin = UiKit.dp(context, 8f)
+                marginEnd = UiKit.dp(context, 6f)
+            }
+        }
+        askAiBtn = TextView(context).apply {
+            text = "✦ Спросить ИИ"
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            val ph = UiKit.dp(context, 10f)
+            val pv = UiKit.dp(context, 8.5f)
+            setPadding(ph, pv, ph, pv)
+            layoutParams = LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.05f).apply {
+                marginEnd = UiKit.dp(context, 6f)
+            }
+            setOnClickListener {
+                val q = currentQuery.trim()
+                if (q.isNotEmpty()) {
+                    val ok = SearchHandoffHelper.launchAiHandoff(context, q, prefs.preferredAiTarget)
+                    handlePostLaunchSearchCleanup(ok)
+                }
+            }
+        }
+        webHandoffBtn = TextView(context).apply {
+            text = "Поиск (DuckDuckGo)"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setTextColor(UiKit.COLOR_TEXT_PRIMARY)
+            val ph = UiKit.dp(context, 9f)
+            val pv = UiKit.dp(context, 8.5f)
+            setPadding(ph, pv, ph, pv)
+            layoutParams = LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.15f).apply {
+                marginEnd = UiKit.dp(context, 6f)
+            }
+            setOnClickListener {
+                val q = currentQuery.trim()
+                if (q.isNotEmpty()) {
+                    val ok = SearchHandoffHelper.launchWebSearch(context, q, prefs.searchProvider)
+                    handlePostLaunchSearchCleanup(ok)
+                }
+            }
+        }
+        sysHandoffBtn = TextView(context).apply {
+            text = "Настройки"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            maxLines = 1
+            setTextColor(UiKit.COLOR_TEXT_SECONDARY)
+            val ph = UiKit.dp(context, 10f)
+            val pv = UiKit.dp(context, 8.5f)
+            setPadding(ph, pv, ph, pv)
+            layoutParams = LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+            setOnClickListener {
+                val ok = runCatching {
+                    context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    true
+                }.getOrDefault(false)
+                handlePostLaunchSearchCleanup(ok)
+            }
+        }
+        aiHandoffRow.addView(askAiBtn)
+        aiHandoffRow.addView(webHandoffBtn)
+        aiHandoffRow.addView(sysHandoffBtn)
+        mainCol.addView(aiHandoffRow)
+
         // Instant Quick Command / Direct Phone Call & SMS Bar
         quickCmdRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -319,6 +402,30 @@ class AppDrawerView(
             itemAnimator = null
             this.adapter = this@AppDrawerView.adapter
             layoutManager = GridLayoutManager(context, 4)
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(rv: RecyclerView, newState: Int) {
+                    scrollActivelyMoving = newState == RecyclerView.SCROLL_STATE_DRAGGING ||
+                        newState == RecyclerView.SCROLL_STATE_SETTLING
+                    if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                        wasAtTopEdge = !rv.canScrollVertically(-1)
+                        wasAtBottomEdge = !rv.canScrollVertically(1)
+                    }
+                }
+
+                override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                    val atTop = !rv.canScrollVertically(-1)
+                    val atBottom = !rv.canScrollVertically(1)
+                    if (scrollActivelyMoving && prefs.scrollEdgeHaptics && prefs.hapticFeedback) {
+                        if (dy < 0 && atTop && !wasAtTopEdge) {
+                            rv.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        } else if (dy > 0 && atBottom && !wasAtBottomEdge) {
+                            rv.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                    }
+                    wasAtTopEdge = atTop
+                    wasAtBottomEdge = atBottom
+                }
+            })
         }
 
         alphabetRail = AlphabetIndexRailView(context).apply {
@@ -342,46 +449,6 @@ class AppDrawerView(
         bodyFrame.addView(recyclerView)
         bodyFrame.addView(alphabetRail)
         mainCol.addView(bodyFrame)
-
-        // Footer Quick Actions during Search (External Browser & System Settings)
-        searchFooter = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-                topMargin = UiKit.dp(context, 8f)
-                marginEnd = UiKit.dp(context, 6f)
-            }
-        }
-        webSearchBtn = TextView(context).apply {
-            textSize = 13f
-            setTextColor(UiKit.COLOR_TEXT_PRIMARY)
-            gravity = Gravity.CENTER
-            val p = UiKit.dp(context, 10f)
-            setPadding(p, p, p, p)
-            background = UiKit.rippleRounded(UiKit.COLOR_PILL, UiKit.dp(context, 12f).toFloat(), UiKit.COLOR_BORDER, 1)
-            layoutParams = LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = UiKit.dp(context, 8f)
-            }
-            setOnClickListener { launchExternalWebSearch(currentQuery) }
-        }
-        sysSettingsBtn = TextView(context).apply {
-            text = "Настройки Android"
-            textSize = 13f
-            setTextColor(UiKit.COLOR_TEXT_SECONDARY)
-            gravity = Gravity.CENTER
-            val p = UiKit.dp(context, 10f)
-            setPadding(p, p, p, p)
-            background = UiKit.rippleRounded(UiKit.COLOR_SURFACE, UiKit.dp(context, 12f).toFloat(), UiKit.COLOR_BORDER, 1)
-            layoutParams = LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
-            setOnClickListener {
-                runCatching {
-                    context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
-            }
-        }
-        searchFooter.addView(webSearchBtn)
-        searchFooter.addView(sysSettingsBtn)
-        mainCol.addView(searchFooter)
 
         addView(mainCol)
 
@@ -429,10 +496,11 @@ class AppDrawerView(
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                 val first = displayedApps.firstOrNull()
                 if (first != null) {
-                    hideKeyboard()
+                    handlePostLaunchSearchCleanup(true)
                     onLaunchApp?.invoke(first, this)
                 } else if (currentQuery.isNotBlank()) {
-                    launchExternalWebSearch(currentQuery)
+                    val ok = SearchHandoffHelper.launchWebSearch(context, currentQuery, prefs.searchProvider)
+                    handlePostLaunchSearchCleanup(ok)
                 }
                 true
             } else {
@@ -472,6 +540,7 @@ class AppDrawerView(
         searchRow.background = GlassStyleHelper.surfaceBackground(context, prefs, radiusDp = 24f, ripple = false)
         alphabetRail.accentColor = prefs.resolvedAccentColor
         alphabetRail.waveEnabled = prefs.waveAlphabetRail && TactileSpringHelper.isMotionAllowed(context, tuning)
+        alphabetRail.hapticsEnabled = prefs.scrollEdgeHaptics && prefs.hapticFeedback
 
         viewModeBtn.setImageDrawable(
             ContextCompat.getDrawable(
@@ -482,7 +551,7 @@ class AppDrawerView(
 
         if (layoutModeChanged) {
             recyclerView.layoutManager = if (prefs.drawerGridMode) {
-                GridLayoutManager(context, prefs.gridCols.coerceIn(4, 5))
+                GridLayoutManager(context, prefs.gridCols.coerceIn(3, 5))
             } else {
                 LinearLayoutManager(context)
             }
@@ -610,11 +679,15 @@ class AppDrawerView(
         }
     }
 
-    fun close() {
+    fun closeAfterLaunch() {
+        close(clearSearchQuery = prefs.clearSearchOnLaunch)
+    }
+
+    fun close(clearSearchQuery: Boolean = true) {
         if (!isOpenState) return
         isOpenState = false
         hideKeyboard()
-        if (currentQuery.isNotEmpty()) {
+        if (clearSearchQuery && currentQuery.isNotEmpty()) {
             searchEdit.setText("")
         }
         letterBubble.visibility = View.GONE
@@ -910,9 +983,14 @@ class AppDrawerView(
             alphabetRail.setSections(filtered.map { it.sectionLetter }.distinct())
         }
 
-        searchFooter.visibility = if (trimmed.isNotEmpty()) View.VISIBLE else View.GONE
-        if (trimmed.isNotEmpty()) {
-            webSearchBtn.text = "Найти «$trimmed» в браузере"
+        val showHandoff = trimmed.isNotEmpty() && prefs.showSearchAiHandoff
+        aiHandoffRow.visibility = if (showHandoff) View.VISIBLE else View.GONE
+        if (showHandoff) {
+            askAiBtn.setTextColor(UiKit.COLOR_OLED_BLACK)
+            askAiBtn.background = UiKit.rippleRounded(accent, UiKit.dp(context, 12f).toFloat(), accent, 1)
+            webHandoffBtn.text = "Поиск (${prefs.searchProvider.titleRu})"
+            webHandoffBtn.background = GlassStyleHelper.surfaceBackground(context, prefs, radiusDp = 12f, accentStroke = true, ripple = true)
+            sysHandoffBtn.background = GlassStyleHelper.surfaceBackground(context, prefs, radiusDp = 12f, accentStroke = false, ripple = true)
         }
     }
 
@@ -1029,13 +1107,11 @@ class AppDrawerView(
         imm?.hideSoftInputFromWindow(searchEdit.windowToken, 0)
     }
 
-    private fun launchExternalWebSearch(query: String) {
-        val q = query.trim()
-        if (q.isEmpty()) return
+    private fun handlePostLaunchSearchCleanup(succeeded: Boolean) {
+        if (!succeeded) return
         hideKeyboard()
-        val url = "https://www.google.com/search?q=${Uri.encode(q)}"
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (prefs.clearSearchOnLaunch && currentQuery.isNotEmpty()) {
+            searchEdit.setText("")
         }
     }
 
@@ -1152,7 +1228,7 @@ class AppDrawerView(
                 dragController.attachTileGesture(
                     tileView = holder.itemView,
                     onTap = { v ->
-                        hideKeyboard()
+                        handlePostLaunchSearchCleanup(true)
                         onLaunchApp?.invoke(app, v)
                     },
                     onShowAnchoredPopup = { v ->
@@ -1168,7 +1244,7 @@ class AppDrawerView(
                 )
             } else {
                 holder.itemView.setOnClickListener {
-                    hideKeyboard()
+                    handlePostLaunchSearchCleanup(true)
                     onLaunchApp?.invoke(app, it)
                 }
                 holder.itemView.setOnLongClickListener {

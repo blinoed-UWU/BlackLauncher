@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
 import com.blacklauncher.app.data.LauncherRepository
 import com.blacklauncher.app.model.AccentTheme
+import com.blacklauncher.app.model.AmbientCanvasStyle
 import com.blacklauncher.app.model.ClockStyle
 import com.blacklauncher.app.model.SurfaceMaterial
 import com.blacklauncher.app.model.WallpaperMode
@@ -130,7 +131,7 @@ object WorkspaceCustomizeSheets {
             val prefs = repo.prefs.value
             val accent = prefs.resolvedAccentColor
 
-            container.addView(sectionTitle(context, "Стекло, Обои и Акцент"))
+            container.addView(sectionTitle(context, "Ателье, Стекло и OLED-Холст"))
 
             // 1. Surface Materiality selector
             container.addView(subLabel(context, "МАТЕРИАЛ ПОВЕРХНОСТЕЙ", accent))
@@ -163,6 +164,38 @@ object WorkspaceCustomizeSheets {
                         rebuild()
                     }
                 })
+            }
+
+            // 1.5 Ambient Spatial OLED Canvas selector (0% idle CPU procedural background)
+            container.addView(subLabel(context, "ПРОСТРАНСТВЕННЫЙ OLED-ХОЛСТ (0% IDLE CPU)", accent))
+            for (canvasStyle in AmbientCanvasStyle.entries) {
+                val active = prefs.ambientCanvasStyle == canvasStyle
+                container.addView(TextView(context).apply {
+                    text = if (active) "●  ${canvasStyle.titleRu}" else "○  ${canvasStyle.titleRu}"
+                    textSize = 13f
+                    setTextColor(if (active) UiKit.COLOR_OLED_BLACK else UiKit.COLOR_TEXT_PRIMARY)
+                    typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                    val p = UiKit.dp(context, 10f)
+                    setPadding(p, p, p, p)
+                    background = UiKit.rippleRounded(
+                        if (active) accent else UiKit.COLOR_PILL,
+                        UiKit.dp(context, 11f).toFloat(),
+                        if (active) accent else UiKit.COLOR_BORDER,
+                        1
+                    )
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = UiKit.dp(context, 5f) }
+                    setOnClickListener {
+                        repo.updatePrefs { it.copy(ambientCanvasStyle = canvasStyle) }
+                        rebuild()
+                    }
+                })
+            }
+
+            addSwitch(context, container, "Monarch 20dp адаптивный замок углов Bento-карточек", prefs.monarchAdaptiveCardLock) { v ->
+                repo.updatePrefs { it.copy(monarchAdaptiveCardLock = v) }
             }
 
             // 2. Dimming & Blur sliders (visible when using system wallpaper)
@@ -337,7 +370,7 @@ object WorkspaceCustomizeSheets {
                 repo.updatePrefs { it.copy(iconCornerPercent = v) }
             }
 
-            // 3. Grid size & Dock slots
+            // 3. Grid size (3x5..5x7) & Dock slots (4..7)
             container.addView(subLabel(context, "СЕТКА И ДОК", accent))
             val gridRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -346,7 +379,7 @@ object WorkspaceCustomizeSheets {
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = UiKit.dp(context, 8f) }
             }
-            listOf(4 to 5, 4 to 6, 5 to 6).forEachIndexed { idx, (c, r) ->
+            listOf(3 to 5, 4 to 5, 4 to 6, 5 to 6, 5 to 7).forEachIndexed { idx, (c, r) ->
                 val active = prefs.gridCols == c && prefs.gridRows == r
                 gridRow.addView(makeSegmentBtn(context, "${c}×${r}", active, accent, idx > 0) {
                     repo.updatePrefs { it.copy(gridCols = c, gridRows = r) }
@@ -362,9 +395,9 @@ object WorkspaceCustomizeSheets {
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = UiKit.dp(context, 8f) }
             }
-            listOf(4, 5, 6).forEachIndexed { idx, slots ->
+            listOf(4, 5, 6, 7).forEachIndexed { idx, slots ->
                 val active = prefs.dockSlotCount == slots
-                dockRow.addView(makeSegmentBtn(context, "Док: $slots", active, accent, idx > 0) {
+                dockRow.addView(makeSegmentBtn(context, "Док $slots", active, accent, idx > 0) {
                     repo.updatePrefs { it.copy(dockSlotCount = slots) }
                     rebuild()
                 })
@@ -387,6 +420,75 @@ object WorkspaceCustomizeSheets {
         }
 
         rebuild()
+        sheet.setSheetContent(container)
+        sheet.show()
+    }
+
+    fun showWidgetsAndAiSheet(
+        context: Context,
+        accentColor: Int,
+        onPickSystemWidget: () -> Unit,
+        onOpenNeuralStudio: () -> Unit,
+        onOpenClockAndStyle: () -> Unit
+    ) {
+        val sheet = OledBottomSheetDialog(context, accentColor)
+        val container = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        container.addView(sectionTitle(context, "Виджеты и ИИ-Студия"))
+
+        fun actionCard(title: String, subtitle: String, highlighted: Boolean, onClick: () -> Unit) {
+            val box = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                val p = UiKit.dp(context, 13f)
+                setPadding(p, p, p, p)
+                background = UiKit.rippleRounded(
+                    if (highlighted) Color.argb(38, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)) else UiKit.COLOR_PILL,
+                    UiKit.dp(context, 14f).toFloat(),
+                    if (highlighted) accentColor else UiKit.COLOR_BORDER,
+                    1
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = UiKit.dp(context, 8f) }
+                setOnClickListener {
+                    sheet.dismiss()
+                    onClick()
+                }
+            }
+            box.addView(TextView(context).apply {
+                text = title
+                textSize = 14.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(UiKit.COLOR_TEXT_PRIMARY)
+            })
+            box.addView(TextView(context).apply {
+                text = subtitle
+                textSize = 12f
+                setTextColor(if (highlighted) accentColor else UiKit.COLOR_TEXT_SECONDARY)
+                setPadding(0, UiKit.dp(context, 3f), 0, 0)
+            })
+            container.addView(box)
+        }
+
+        actionCard(
+            title = "Системные виджеты Android",
+            subtitle = "Добавить интерактивный виджет на текущий стол или в Фокус-стек",
+            highlighted = true,
+            onClick = onPickSystemWidget
+        )
+        actionCard(
+            title = "ИИ-Студия функций (Neural Studio)",
+            subtitle = "Офлайн-конструктор микро-виджетов, команд поиска и правил автоматизации",
+            highlighted = false,
+            onClick = onOpenNeuralStudio
+        )
+        actionCard(
+            title = "Часы, сетка и геометрия Monarch",
+            subtitle = "Быстрая подстройка циферблата, масштаба иконок и слотов Дока",
+            highlighted = false,
+            onClick = onOpenClockAndStyle
+        )
+
         sheet.setSheetContent(container)
         sheet.show()
     }

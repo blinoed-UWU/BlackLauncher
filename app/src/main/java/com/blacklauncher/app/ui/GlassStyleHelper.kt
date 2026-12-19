@@ -104,6 +104,27 @@ object GlassStyleHelper {
         return RippleDrawable(ColorStateList.valueOf(Color.argb(52, 255, 255, 255)), content, mask)
     }
 
+    fun bentoCardBackground(
+        context: Context,
+        prefs: LauncherPrefs,
+        accentStroke: Boolean = false,
+        ripple: Boolean = true
+    ): Drawable {
+        // Monarch G2 Adaptive Corner Locking: locks multi-span Bento cards to a refined 20dp radius
+        val radiusDp = if (prefs.monarchAdaptiveCardLock) {
+            20f
+        } else {
+            (prefs.iconCornerPercent * 0.62f).coerceIn(10f, 28f)
+        }
+        return surfaceBackground(
+            context = context,
+            prefs = prefs,
+            radiusDp = radiusDp,
+            accentStroke = accentStroke,
+            ripple = ripple
+        )
+    }
+
     fun dockBackground(context: Context, prefs: LauncherPrefs, highlighted: Boolean = false): Drawable {
         val radiusPx = UiKit.dp(context, prefs.dockRadiusDp.coerceIn(10, 38).toFloat()).toFloat()
         val accent = prefs.resolvedAccentColor
@@ -111,16 +132,23 @@ object GlassStyleHelper {
         val strokeFactor = prefs.cardStrokeAlphaPercent.coerceIn(0, 100)
         val strokeW = when {
             highlighted -> UiKit.dp(context, 1.8f)
-            strokeFactor == 0 -> 0
+            strokeFactor == 0 && !prefs.dockAccentTint -> 0
             else -> UiKit.dp(context, 1f)
         }
         val rawBorder = when {
             highlighted -> accent
+            prefs.dockAccentTint -> Color.argb(
+                if (prefs.surfaceMaterial == SurfaceMaterial.LIQUID_FROSTED_GLASS) 118 else 88,
+                Color.red(accent),
+                Color.green(accent),
+                Color.blue(accent)
+            )
             prefs.surfaceMaterial == SurfaceMaterial.LIQUID_FROSTED_GLASS -> Color.argb(88, 255, 255, 255)
             prefs.surfaceMaterial == SurfaceMaterial.SMOKED_GLASS -> Color.argb(56, 255, 255, 255)
             else -> UiKit.COLOR_BORDER
         }
-        val borderColor = if (highlighted) rawBorder else scaleAlpha(rawBorder, strokeFactor)
+        val effectiveFactor = if (prefs.dockAccentTint) maxOf(strokeFactor, 60) else strokeFactor
+        val borderColor = if (highlighted) rawBorder else scaleAlpha(rawBorder, effectiveFactor)
 
         val base: Drawable = when (prefs.surfaceMaterial) {
             SurfaceMaterial.PURE_VOID_OLED -> UiKit.roundedBg(

@@ -16,11 +16,10 @@ sealed class HomeItem {
         override val cellY: Int,
         override val isDock: Boolean,
         val key: ComponentKey,
-        val customTitle: String? = null
-    ) : HomeItem() {
-        override val spanX: Int = 1
+        val customTitle: String? = null,
+        override val spanX: Int = 1,
         override val spanY: Int = 1
-    }
+    ) : HomeItem()
 
     data class PinnedShortcut(
         override val id: Long,
@@ -44,11 +43,10 @@ sealed class HomeItem {
         override val isDock: Boolean,
         val title: String,
         val members: List<ComponentKey>,
-        val isCoverFolder: Boolean = false
-    ) : HomeItem() {
-        override val spanX: Int = 1
+        val isCoverFolder: Boolean = false,
+        override val spanX: Int = 1,
         override val spanY: Int = 1
-    }
+    ) : HomeItem()
 
     data class Widget(
         override val id: Long,

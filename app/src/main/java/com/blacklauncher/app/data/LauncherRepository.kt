@@ -21,6 +21,7 @@ import com.blacklauncher.app.autotune.PerformanceAutoTuner
 import com.blacklauncher.app.autotune.TuningConfig
 import com.blacklauncher.app.icons.IconCache
 import com.blacklauncher.app.model.AppEntry
+import com.blacklauncher.app.model.AppFocusBucket
 import com.blacklauncher.app.model.ClockStyle
 import com.blacklauncher.app.model.ComponentKey
 import com.blacklauncher.app.model.HomeItem
@@ -33,6 +34,8 @@ import com.blacklauncher.app.neural.ExtensionKind
 import com.blacklauncher.app.neural.LocalNeuralComposer
 import com.blacklauncher.app.neural.NeuralExtension
 import com.blacklauncher.app.util.AdaptivePaletteExtractor
+import com.blacklauncher.app.util.FocusScheduleResolver
+import com.blacklauncher.app.util.GridCollisionHelper
 import com.blacklauncher.app.util.JsonCodec
 import com.blacklauncher.app.util.JsonValue
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +45,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 class LauncherRepository private constructor(private val appContext: Context) {
 
@@ -74,6 +78,7 @@ class LauncherRepository private constructor(private val appContext: Context) {
     private val _appTags = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
     val appTags: StateFlow<Map<String, Set<String>>> = _appTags.asStateFlow()
 
+    private val homeItemsMutationLock = Any()
     private val tagsLock = Any()
     private val tagsDbLock = Any()
 
@@ -132,16 +137,20 @@ class LauncherRepository private constructor(private val appContext: Context) {
 
     fun reloadAllAsync() {
         scope.launch {
+            val wasAlreadySeeded = prefsStore.isSeeded()
             val loadedApps = loadAppsBlocking()
-            if (!prefsStore.isSeeded() && loadedApps.isNotEmpty()) {
+            var didSeedWorkspace = false
+            if (!wasAlreadySeeded && loadedApps.isNotEmpty()) {
                 seedInitialWorkspace(loadedApps)
                 prefsStore.markSeeded()
+                didSeedWorkspace = true
             }
             if (!prefsStore.isNeuralSeeded()) {
                 LocalNeuralComposer.builtInPresets().forEach { db.upsertNeuralExtension(it) }
                 prefsStore.markNeuralSeeded()
             }
-            val finalApps = loadAppsBlocking()
+            // Only re-query PackageManager & overrides if initial workspace seeding wrote favorite ranks
+            val finalApps = if (didSeedWorkspace) loadAppsBlocking() else loadedApps
             val items = db.loadAllHomeItems()
             val extensions = db.loadAllNeuralExtensions()
             val tags = synchronized(tagsDbLock) { db.loadAllTags() }
@@ -169,11 +178,34 @@ class LauncherRepository private constructor(private val appContext: Context) {
 
     fun findApp(key: ComponentKey): AppEntry? = _apps.value.firstOrNull { it.key == key }
 
+    /**
+     * Returns all non-hidden favorite apps ordered by `favoriteRank`, allowing Focus Page
+     * to filter up to 8 items through [FocusScheduleResolver.filterFavoritesForFocus].
+     */
     fun getFavoriteAppsForFocus(): List<AppEntry> =
         _apps.value
             .filter { it.isFavorite && !it.isHidden }
             .sortedWith(compareBy<AppEntry> { it.favoriteRank }.thenBy { it.sortKey })
-            .take(8)
+            .take(24)
+
+    /**
+     * Convenience helper returning up to [maxCount] Focus Favorites filtered by the
+     * active [LauncherPrefs.focusProfileMode] and [FocusScheduleResolver].
+     */
+    fun getFilteredFocusFavorites(
+        calendar: Calendar = Calendar.getInstance(),
+        maxCount: Int = 8
+    ): List<AppEntry> {
+        val curPrefs = _prefs.value
+        val effective = FocusScheduleResolver.resolveEffectiveMode(curPrefs, calendar)
+        return FocusScheduleResolver.filterFavoritesForFocus(
+            favorites = getFavoriteAppsForFocus(),
+            prefs = curPrefs,
+            tagsByKey = _appTags.value,
+            effectiveMode = effective,
+            maxCount = maxCount
+        )
+    }
 
     fun launchApp(
         context: Context,
@@ -236,13 +268,24 @@ class LauncherRepository private constructor(private val appContext: Context) {
     }
 
     fun recordLaunch(key: ComponentKey) {
+        val nowMs = System.currentTimeMillis()
+        _apps.value = _apps.value.map {
+            if (it.key == key) it.copy(launchCount = it.launchCount + 1) else it
+        }
+        scope.launch {
+            db.incrementLaunchCount(key, nowMs)
+        }
+    }
+
+    fun setAppFocusBucket(key: ComponentKey, bucket: AppFocusBucket) {
+        _apps.value = _apps.value.map {
+            if (it.key == key) it.copy(focusBucket = bucket) else it
+        }
         scope.launch {
             val overrides = db.loadAllOverrides()
             val cur = overrides[key] ?: AppOverrideRecord(key, null, false, false, 0, 0)
-            db.upsertOverride(cur.copy(launchCount = cur.launchCount + 1))
-            _apps.value = _apps.value.map {
-                if (it.key == key) it.copy(launchCount = it.launchCount + 1) else it
-            }
+            db.upsertOverride(cur.copy(focusProfile = bucket))
+            _apps.value = loadAppsBlocking()
         }
     }
 
@@ -292,120 +335,131 @@ class LauncherRepository private constructor(private val appContext: Context) {
 
     fun addAppToDesktop(key: ComponentKey, preferredPage: Int = 1) {
         scope.launch {
-            val prefs = _prefs.value
-            val items = db.loadAllHomeItems()
-            val freeCell = findFirstFreeCell(items, preferredPage.coerceAtLeast(1), prefs.gridCols, prefs.gridRows)
-            db.insertHomeItem(
-                HomeItem.AppShortcut(
-                    id = 0L,
-                    page = freeCell.first,
-                    cellX = freeCell.second,
-                    cellY = freeCell.third,
-                    isDock = false,
-                    key = key
+            synchronized(homeItemsMutationLock) {
+                val prefs = _prefs.value
+                val cols = prefs.gridCols.coerceIn(LauncherPrefs.GRID_COLS_RANGE)
+                val rows = prefs.gridRows.coerceIn(LauncherPrefs.GRID_ROWS_RANGE)
+                val items = db.loadAllHomeItems()
+                val freeCell = findFirstFreeCell(items, preferredPage.coerceAtLeast(1), cols, rows)
+                db.insertHomeItem(
+                    HomeItem.AppShortcut(
+                        id = 0L,
+                        page = freeCell.first,
+                        cellX = freeCell.second,
+                        cellY = freeCell.third,
+                        isDock = false,
+                        key = key
+                    )
                 )
-            )
-            _homeItems.value = db.loadAllHomeItems()
+                _homeItems.value = db.loadAllHomeItems()
+            }
         }
     }
 
     fun addAppToDesktopAtCell(key: ComponentKey, targetPage: Int, targetX: Int, targetY: Int) {
         scope.launch {
-            val prefs = _prefs.value
-            val page = targetPage.coerceAtLeast(1)
-            val cx = targetX.coerceIn(0, prefs.gridCols - 1)
-            val cy = targetY.coerceIn(0, prefs.gridRows - 1)
-            val items = db.loadAllHomeItems()
-            val occupant = items.firstOrNull {
-                !it.isDock && it.page == page &&
-                    cx in it.cellX until (it.cellX + it.spanX) &&
-                    cy in it.cellY until (it.cellY + it.spanY)
-            }
-            when (occupant) {
-                null -> {
-                    db.insertHomeItem(
-                        HomeItem.AppShortcut(
-                            id = 0L,
-                            page = page,
-                            cellX = cx,
-                            cellY = cy,
-                            isDock = false,
-                            key = key
+            synchronized(homeItemsMutationLock) {
+                val prefs = _prefs.value
+                val cols = prefs.gridCols.coerceIn(LauncherPrefs.GRID_COLS_RANGE)
+                val rows = prefs.gridRows.coerceIn(LauncherPrefs.GRID_ROWS_RANGE)
+                val page = targetPage.coerceAtLeast(1)
+                val cx = targetX.coerceIn(0, cols - 1)
+                val cy = targetY.coerceIn(0, rows - 1)
+                val items = db.loadAllHomeItems()
+                val occupant = GridCollisionHelper.findCollidingItems(items, page, cx, cy, 1, 1).firstOrNull()
+                when (occupant) {
+                    null -> {
+                        db.insertHomeItem(
+                            HomeItem.AppShortcut(
+                                id = 0L,
+                                page = page,
+                                cellX = cx,
+                                cellY = cy,
+                                isDock = false,
+                                key = key
+                            )
                         )
-                    )
-                }
-                is HomeItem.AppShortcut -> {
-                    if (occupant.key != key) {
-                        val folder = HomeItem.Folder(
-                            id = 0L,
-                            page = page,
-                            cellX = occupant.cellX,
-                            cellY = occupant.cellY,
-                            isDock = false,
-                            title = "Папка",
-                            members = listOf(occupant.key, key)
+                    }
+                    is HomeItem.AppShortcut -> {
+                        if (occupant.key != key) {
+                            val folder = HomeItem.Folder(
+                                id = 0L,
+                                page = page,
+                                cellX = occupant.cellX,
+                                cellY = occupant.cellY,
+                                isDock = false,
+                                title = "Папка",
+                                members = listOf(occupant.key, key),
+                                spanX = occupant.spanX,
+                                spanY = occupant.spanY
+                            )
+                            db.deleteHomeItem(occupant.id)
+                            db.insertHomeItem(folder)
+                        }
+                    }
+                    is HomeItem.Folder -> {
+                        val updated = (occupant.members + key).distinct()
+                        db.updateHomeItem(occupant.copy(members = updated))
+                    }
+                    else -> {
+                        val free = findFirstFreeCell(items, page, cols, rows)
+                        db.insertHomeItem(
+                            HomeItem.AppShortcut(0L, free.first, free.second, free.third, false, key)
                         )
-                        db.deleteHomeItem(occupant.id)
-                        db.insertHomeItem(folder)
                     }
                 }
-                is HomeItem.Folder -> {
-                    val updated = (occupant.members + key).distinct()
-                    db.updateHomeItem(occupant.copy(members = updated))
-                }
-                else -> {
-                    val free = findFirstFreeCell(items, page, prefs.gridCols, prefs.gridRows)
-                    db.insertHomeItem(
-                        HomeItem.AppShortcut(0L, free.first, free.second, free.third, false, key)
-                    )
-                }
+                _homeItems.value = db.loadAllHomeItems()
             }
-            _homeItems.value = db.loadAllHomeItems()
         }
     }
 
     fun placeAppInDockSlot(key: ComponentKey, slotIndex: Int, removeExistingItemId: Long? = null) {
         scope.launch {
-            val maxSlots = _prefs.value.dockSlotCount.coerceIn(4, 6)
-            val slot = slotIndex.coerceIn(0, maxSlots - 1)
-            val items = db.loadAllHomeItems()
-            if (removeExistingItemId != null) {
-                db.deleteHomeItem(removeExistingItemId)
-            }
-            val refreshed = db.loadAllHomeItems()
-            // Remove duplicate dock shortcut for same app or existing item at same slot
-            refreshed.filter { it.isDock }.forEach { dockItem ->
-                val sameApp = dockItem is HomeItem.AppShortcut && dockItem.key == key
-                val sameSlot = dockItem.cellX == slot
-                if (sameApp || sameSlot) {
-                    db.deleteHomeItem(dockItem.id)
+            synchronized(homeItemsMutationLock) {
+                val maxSlots = _prefs.value.dockSlotCount.coerceIn(LauncherPrefs.DOCK_SLOTS_RANGE)
+                val slot = slotIndex.coerceIn(0, maxSlots - 1)
+                if (removeExistingItemId != null) {
+                    db.deleteHomeItem(removeExistingItemId)
                 }
+                val refreshed = db.loadAllHomeItems()
+                // Remove duplicate dock shortcut for same app or existing item at same slot
+                refreshed.filter { it.isDock }.forEach { dockItem ->
+                    val sameApp = dockItem is HomeItem.AppShortcut && dockItem.key == key
+                    val sameSlot = dockItem.cellX == slot
+                    if (sameApp || sameSlot) {
+                        db.deleteHomeItem(dockItem.id)
+                    }
+                }
+                db.insertHomeItem(
+                    HomeItem.AppShortcut(0L, 0, slot, 0, true, key)
+                )
+                _homeItems.value = db.loadAllHomeItems()
             }
-            db.insertHomeItem(
-                HomeItem.AppShortcut(0L, 0, slot, 0, true, key)
-            )
-            _homeItems.value = db.loadAllHomeItems()
         }
     }
 
     fun addPinnedShortcutToDesktop(packageName: String, shortcutId: String, label: String, preferredPage: Int = 1) {
         scope.launch {
-            val prefs = _prefs.value
-            val items = db.loadAllHomeItems()
-            val free = findFirstFreeCell(items, preferredPage.coerceAtLeast(1), prefs.gridCols, prefs.gridRows)
-            db.insertHomeItem(
-                HomeItem.PinnedShortcut(
-                    id = 0L,
-                    page = free.first,
-                    cellX = free.second,
-                    cellY = free.third,
-                    isDock = false,
-                    packageName = packageName,
-                    shortcutId = shortcutId,
-                    label = label.ifBlank { "Ярлык" }
+            synchronized(homeItemsMutationLock) {
+                val prefs = _prefs.value
+                val cols = prefs.gridCols.coerceIn(LauncherPrefs.GRID_COLS_RANGE)
+                val rows = prefs.gridRows.coerceIn(LauncherPrefs.GRID_ROWS_RANGE)
+                val items = db.loadAllHomeItems()
+                val free = findFirstFreeCell(items, preferredPage.coerceAtLeast(1), cols, rows)
+                db.insertHomeItem(
+                    HomeItem.PinnedShortcut(
+                        id = 0L,
+                        page = free.first,
+                        cellX = free.second,
+                        cellY = free.third,
+                        isDock = false,
+                        packageName = packageName,
+                        shortcutId = shortcutId,
+                        label = label.ifBlank { "Ярлык" }
+                    )
                 )
-            )
-            _homeItems.value = db.loadAllHomeItems()
+                _homeItems.value = db.loadAllHomeItems()
+            }
         }
     }
 
@@ -483,132 +537,416 @@ class LauncherRepository private constructor(private val appContext: Context) {
         }
     }
 
-    fun resizeWidgetBounds(itemId: Long, newCellX: Int, newCellY: Int, newSpanX: Int, newSpanY: Int) {
-        scope.launch {
+    /**
+     * Resizes and/or repositions any desktop Widget, NeuralWidget, Bento AppShortcut (`1..4 x 1..2`),
+     * or Live Bento Folder (`1..4 x 1..2`). Rejects overlapping bounds cleanly (`returns false`).
+     */
+    fun resizeHomeItemBounds(
+        itemId: Long,
+        newCellX: Int,
+        newCellY: Int,
+        newSpanX: Int,
+        newSpanY: Int
+    ): Boolean {
+        val updatedItem: HomeItem
+        synchronized(homeItemsMutationLock) {
             val prefs = _prefs.value
-            val item = db.loadAllHomeItems().firstOrNull { it.id == itemId } ?: return@launch
-            val cx = newCellX.coerceIn(0, prefs.gridCols - 1)
-            val cy = newCellY.coerceIn(0, prefs.gridRows - 1)
-            val sx = newSpanX.coerceIn(1, prefs.gridCols - cx)
-            val sy = newSpanY.coerceIn(1, prefs.gridRows - cy)
-            when (item) {
-                is HomeItem.Widget -> db.updateHomeItem(item.copy(cellX = cx, cellY = cy, spanX = sx, spanY = sy))
-                is HomeItem.NeuralWidget -> db.updateHomeItem(item.copy(cellX = cx, cellY = cy, spanX = sx, spanY = sy))
-                else -> return@launch
+            val cols = prefs.gridCols.coerceIn(LauncherPrefs.GRID_COLS_RANGE)
+            val rows = prefs.gridRows.coerceIn(LauncherPrefs.GRID_ROWS_RANGE)
+            val currentItems = _homeItems.value.ifEmpty { db.loadAllHomeItems() }
+            val item = currentItems.firstOrNull { it.id == itemId } ?: return false
+            if (item.isDock) return false
+            if (item is HomeItem.Widget && item.isFocusSlot) return false
+            if (item is HomeItem.PinnedShortcut) return false
+
+            val (maxSx, maxSy) = GridCollisionHelper.maxSpansForItem(item, cols, rows)
+            val clamped = GridCollisionHelper.clampBounds(
+                cellX = newCellX,
+                cellY = newCellY,
+                spanX = newSpanX,
+                spanY = newSpanY,
+                cols = cols,
+                rows = rows,
+                maxSpanX = maxSx,
+                maxSpanY = maxSy
+            )
+
+            if (GridCollisionHelper.hasCollision(
+                    items = currentItems,
+                    page = item.page,
+                    cellX = clamped.cellX,
+                    cellY = clamped.cellY,
+                    spanX = clamped.spanX,
+                    spanY = clamped.spanY,
+                    excludeItemId = item.id
+                )
+            ) {
+                return false
             }
-            _homeItems.value = db.loadAllHomeItems()
+
+            updatedItem = when (item) {
+                is HomeItem.AppShortcut -> item.copy(
+                    cellX = clamped.cellX,
+                    cellY = clamped.cellY,
+                    spanX = clamped.spanX,
+                    spanY = clamped.spanY
+                )
+                is HomeItem.Folder -> item.copy(
+                    cellX = clamped.cellX,
+                    cellY = clamped.cellY,
+                    spanX = clamped.spanX,
+                    spanY = clamped.spanY
+                )
+                is HomeItem.Widget -> item.copy(
+                    cellX = clamped.cellX,
+                    cellY = clamped.cellY,
+                    spanX = clamped.spanX,
+                    spanY = clamped.spanY
+                )
+                is HomeItem.NeuralWidget -> item.copy(
+                    cellX = clamped.cellX,
+                    cellY = clamped.cellY,
+                    spanX = clamped.spanX,
+                    spanY = clamped.spanY
+                )
+                is HomeItem.PinnedShortcut -> return false
+            }
+
+            _homeItems.value = currentItems.map { if (it.id == item.id) updatedItem else it }
         }
+
+        scope.launch {
+            synchronized(homeItemsMutationLock) {
+                db.updateHomeItem(updatedItem)
+                _homeItems.value = db.loadAllHomeItems()
+            }
+        }
+        return true
+    }
+
+    fun resizeWidgetBounds(itemId: Long, newCellX: Int, newCellY: Int, newSpanX: Int, newSpanY: Int) {
+        resizeHomeItemBounds(itemId, newCellX, newCellY, newSpanX, newSpanY)
     }
 
     fun addAppToDock(key: ComponentKey) {
         scope.launch {
-            val items = db.loadAllHomeItems()
-            val dockItems = items.filter { it.isDock }.sortedBy { it.cellX }
-            val existing = dockItems.firstOrNull { it is HomeItem.AppShortcut && it.key == key }
-            if (existing != null) return@launch
-            val usedSlots = dockItems.map { it.cellX }.toSet()
-            val freeSlot = (0..4).firstOrNull { it !in usedSlots } ?: run {
-                // Replace rightmost dock slot if full
-                dockItems.lastOrNull()?.let { db.deleteHomeItem(it.id) }
-                4
-            }
-            db.insertHomeItem(
-                HomeItem.AppShortcut(
-                    id = 0L,
-                    page = 0,
-                    cellX = freeSlot,
-                    cellY = 0,
-                    isDock = true,
-                    key = key
+            synchronized(homeItemsMutationLock) {
+                val maxSlots = _prefs.value.dockSlotCount.coerceIn(LauncherPrefs.DOCK_SLOTS_RANGE)
+                val items = db.loadAllHomeItems()
+                val dockItems = items.filter { it.isDock }.sortedBy { it.cellX }
+                val existing = dockItems.firstOrNull { it is HomeItem.AppShortcut && it.key == key }
+                if (existing != null) return@launch
+                val usedSlots = dockItems.map { it.cellX }.toSet()
+                val freeSlot = (0 until maxSlots).firstOrNull { it !in usedSlots } ?: run {
+                    // Replace rightmost active dock slot if full
+                    val fallbackSlot = maxSlots - 1
+                    val toRemove = dockItems.filter { it.cellX == fallbackSlot || it.cellX >= maxSlots }
+                    if (toRemove.isNotEmpty()) {
+                        toRemove.forEach { db.deleteHomeItem(it.id) }
+                    } else {
+                        dockItems.lastOrNull()?.let { db.deleteHomeItem(it.id) }
+                    }
+                    fallbackSlot
+                }
+                db.insertHomeItem(
+                    HomeItem.AppShortcut(
+                        id = 0L,
+                        page = 0,
+                        cellX = freeSlot,
+                        cellY = 0,
+                        isDock = true,
+                        key = key
+                    )
                 )
-            )
-            _homeItems.value = db.loadAllHomeItems()
+                _homeItems.value = db.loadAllHomeItems()
+            }
         }
     }
 
     fun moveHomeItem(itemId: Long, targetPage: Int, targetX: Int, targetY: Int) {
         scope.launch {
-            val items = db.loadAllHomeItems()
-            val item = items.firstOrNull { it.id == itemId } ?: return@launch
-            val occupant = items.firstOrNull {
-                it.id != itemId && !it.isDock && it.page == targetPage &&
-                    targetX in it.cellX until (it.cellX + it.spanX) &&
-                    targetY in it.cellY until (it.cellY + it.spanY)
-            }
-            if (occupant != null) {
-                // Merge two apps into a Folder, or drop an app into an existing Folder!
-                if (item is HomeItem.AppShortcut && occupant is HomeItem.AppShortcut) {
-                    val folder = HomeItem.Folder(
-                        id = 0L,
-                        page = targetPage,
-                        cellX = occupant.cellX,
-                        cellY = occupant.cellY,
-                        isDock = false,
-                        title = "Папка",
-                        members = listOf(occupant.key, item.key)
-                    )
-                    db.deleteHomeItem(item.id)
-                    db.deleteHomeItem(occupant.id)
-                    db.insertHomeItem(folder)
-                    _homeItems.value = db.loadAllHomeItems()
-                    return@launch
-                } else if (item is HomeItem.AppShortcut && occupant is HomeItem.Folder) {
-                    val updatedMembers = (occupant.members + item.key).distinct()
-                    db.deleteHomeItem(item.id)
-                    db.updateHomeItem(occupant.copy(members = updatedMembers))
-                    _homeItems.value = db.loadAllHomeItems()
+            synchronized(homeItemsMutationLock) {
+                val prefs = _prefs.value
+                val cols = prefs.gridCols.coerceIn(LauncherPrefs.GRID_COLS_RANGE)
+                val rows = prefs.gridRows.coerceIn(LauncherPrefs.GRID_ROWS_RANGE)
+                val page = targetPage.coerceAtLeast(1)
+                val items = db.loadAllHomeItems()
+                val item = items.firstOrNull { it.id == itemId } ?: return@launch
+
+                val effectiveSpanX = if (item.isDock) 1 else item.spanX.coerceIn(1, cols)
+                val effectiveSpanY = if (item.isDock) 1 else item.spanY.coerceIn(1, rows)
+                val clamped = GridCollisionHelper.clampMovePosition(
+                    targetX = targetX,
+                    targetY = targetY,
+                    spanX = effectiveSpanX,
+                    spanY = effectiveSpanY,
+                    cols = cols,
+                    rows = rows
+                )
+
+                val colliding = GridCollisionHelper.findCollidingItems(
+                    items = items,
+                    page = page,
+                    cellX = clamped.cellX,
+                    cellY = clamped.cellY,
+                    spanX = clamped.spanX,
+                    spanY = clamped.spanY,
+                    excludeItemId = itemId
+                )
+
+                if (colliding.isNotEmpty()) {
+                    // Allow 1x1 AppShortcut drop-to-folder merging when landing on a single AppShortcut or Folder
+                    if (item is HomeItem.AppShortcut && effectiveSpanX == 1 && effectiveSpanY == 1 && colliding.size == 1) {
+                        when (val occupant = colliding.single()) {
+                            is HomeItem.AppShortcut -> {
+                                if (occupant.key != item.key) {
+                                    val folder = HomeItem.Folder(
+                                        id = 0L,
+                                        page = page,
+                                        cellX = occupant.cellX,
+                                        cellY = occupant.cellY,
+                                        isDock = false,
+                                        title = "Папка",
+                                        members = listOf(occupant.key, item.key),
+                                        spanX = occupant.spanX,
+                                        spanY = occupant.spanY
+                                    )
+                                    db.deleteHomeItem(item.id)
+                                    db.deleteHomeItem(occupant.id)
+                                    db.insertHomeItem(folder)
+                                    _homeItems.value = db.loadAllHomeItems()
+                                }
+                                return@launch
+                            }
+                            is HomeItem.Folder -> {
+                                val updatedMembers = (occupant.members + item.key).distinct()
+                                db.deleteHomeItem(item.id)
+                                db.updateHomeItem(occupant.copy(members = updatedMembers))
+                                _homeItems.value = db.loadAllHomeItems()
+                                return@launch
+                            }
+                            else -> return@launch
+                        }
+                    }
                     return@launch
                 }
-                return@launch
+
+                val updated = when (item) {
+                    is HomeItem.AppShortcut -> item.copy(
+                        page = page,
+                        cellX = clamped.cellX,
+                        cellY = clamped.cellY,
+                        spanX = clamped.spanX,
+                        spanY = clamped.spanY,
+                        isDock = false
+                    )
+                    is HomeItem.PinnedShortcut -> item.copy(
+                        page = page,
+                        cellX = clamped.cellX,
+                        cellY = clamped.cellY,
+                        isDock = false
+                    )
+                    is HomeItem.Folder -> item.copy(
+                        page = page,
+                        cellX = clamped.cellX,
+                        cellY = clamped.cellY,
+                        spanX = clamped.spanX,
+                        spanY = clamped.spanY,
+                        isDock = false
+                    )
+                    is HomeItem.Widget -> item.copy(
+                        page = page,
+                        cellX = clamped.cellX,
+                        cellY = clamped.cellY,
+                        spanX = clamped.spanX,
+                        spanY = clamped.spanY
+                    )
+                    is HomeItem.NeuralWidget -> item.copy(
+                        page = page,
+                        cellX = clamped.cellX,
+                        cellY = clamped.cellY,
+                        spanX = clamped.spanX,
+                        spanY = clamped.spanY
+                    )
+                }
+                db.updateHomeItem(updated)
+                _homeItems.value = db.loadAllHomeItems()
             }
-            val updated = when (item) {
-                is HomeItem.AppShortcut -> item.copy(page = targetPage, cellX = targetX, cellY = targetY, isDock = false)
-                is HomeItem.PinnedShortcut -> item.copy(page = targetPage, cellX = targetX, cellY = targetY, isDock = false)
-                is HomeItem.Folder -> item.copy(page = targetPage, cellX = targetX, cellY = targetY, isDock = false)
-                is HomeItem.Widget -> item.copy(page = targetPage, cellX = targetX, cellY = targetY)
-                is HomeItem.NeuralWidget -> item.copy(page = targetPage, cellX = targetX, cellY = targetY)
+        }
+    }
+
+    /**
+     * Batch Edit-Mode Multi-Select: moves all selected desktop items to [targetPage]
+     * (automatically expanding `extraDesktopPages` if needed) without overlapping existing items.
+     */
+    fun moveItemsToPage(itemIds: Set<Long>, targetPage: Int) {
+        if (itemIds.isEmpty()) return
+        val destPage = targetPage.coerceAtLeast(1)
+        scope.launch {
+            var maxPlacedPage = destPage
+            synchronized(homeItemsMutationLock) {
+                val prefs = _prefs.value
+                val cols = prefs.gridCols.coerceIn(LauncherPrefs.GRID_COLS_RANGE)
+                val rows = prefs.gridRows.coerceIn(LauncherPrefs.GRID_ROWS_RANGE)
+                val working = db.loadAllHomeItems().toMutableList()
+                val selected = working
+                    .filter { it.id in itemIds && !it.isDock && !(it is HomeItem.Widget && it.isFocusSlot) }
+                    .sortedWith(compareBy<HomeItem> { it.page }.thenBy { it.cellY }.thenBy { it.cellX })
+                if (selected.isEmpty()) return@launch
+
+                for (item in selected) {
+                    val sx = item.spanX.coerceIn(1, cols)
+                    val sy = item.spanY.coerceIn(1, rows)
+                    val preferred = GridCollisionHelper.clampMovePosition(
+                        targetX = item.cellX,
+                        targetY = item.cellY,
+                        spanX = sx,
+                        spanY = sy,
+                        cols = cols,
+                        rows = rows
+                    )
+                    val (placedPage, placedX, placedY) = if (!GridCollisionHelper.hasCollision(
+                            items = working,
+                            page = destPage,
+                            cellX = preferred.cellX,
+                            cellY = preferred.cellY,
+                            spanX = sx,
+                            spanY = sy,
+                            excludeItemId = item.id
+                        )
+                    ) {
+                        Triple(destPage, preferred.cellX, preferred.cellY)
+                    } else {
+                        GridCollisionHelper.findFirstFreeBlock(
+                            items = working,
+                            startPage = destPage,
+                            cols = cols,
+                            rows = rows,
+                            spanX = sx,
+                            spanY = sy,
+                            excludeItemIds = setOf(item.id)
+                        )
+                    }
+                    if (placedPage > maxPlacedPage) maxPlacedPage = placedPage
+
+                    val updated = when (item) {
+                        is HomeItem.AppShortcut -> item.copy(page = placedPage, cellX = placedX, cellY = placedY, spanX = sx, spanY = sy, isDock = false)
+                        is HomeItem.PinnedShortcut -> item.copy(page = placedPage, cellX = placedX, cellY = placedY, isDock = false)
+                        is HomeItem.Folder -> item.copy(page = placedPage, cellX = placedX, cellY = placedY, spanX = sx, spanY = sy, isDock = false)
+                        is HomeItem.Widget -> item.copy(page = placedPage, cellX = placedX, cellY = placedY, spanX = sx, spanY = sy)
+                        is HomeItem.NeuralWidget -> item.copy(page = placedPage, cellX = placedX, cellY = placedY, spanX = sx, spanY = sy)
+                    }
+                    db.updateHomeItem(updated)
+                    val idx = working.indexOfFirst { it.id == item.id }
+                    if (idx >= 0) working[idx] = updated
+                }
+                _homeItems.value = db.loadAllHomeItems()
             }
-            db.updateHomeItem(updated)
-            _homeItems.value = db.loadAllHomeItems()
+
+            val neededExtraPages = (maxPlacedPage - 1).coerceIn(0, 6)
+            if (neededExtraPages > _prefs.value.extraDesktopPages) {
+                updatePrefs { cur ->
+                    cur.copy(extraDesktopPages = maxOf(cur.extraDesktopPages, neededExtraPages))
+                }
+            }
+        }
+    }
+
+    /**
+     * Batch Edit-Mode Multi-Select: groups 2 or more selected desktop AppShortcuts/Folders
+     * into a single Folder placed at the first selected item's anchor cell.
+     */
+    fun groupHomeItemsIntoFolder(itemIds: Set<Long>, title: String = "Папка") {
+        if (itemIds.size < 2) return
+        scope.launch {
+            synchronized(homeItemsMutationLock) {
+                val prefs = _prefs.value
+                val cols = prefs.gridCols.coerceIn(LauncherPrefs.GRID_COLS_RANGE)
+                val rows = prefs.gridRows.coerceIn(LauncherPrefs.GRID_ROWS_RANGE)
+                val items = db.loadAllHomeItems()
+                val matched = items
+                    .filter {
+                        it.id in itemIds && !it.isDock &&
+                            (it is HomeItem.AppShortcut || it is HomeItem.Folder)
+                    }
+                    .sortedWith(compareBy<HomeItem> { it.page }.thenBy { it.cellY }.thenBy { it.cellX })
+                if (matched.size < 2) return@launch
+
+                val mergedMembers = matched.flatMap { item ->
+                    when (item) {
+                        is HomeItem.AppShortcut -> listOf(item.key)
+                        is HomeItem.Folder -> item.members
+                        else -> emptyList()
+                    }
+                }.distinct()
+                if (mergedMembers.isEmpty()) return@launch
+
+                val anchor = matched.first()
+                val anchorPage = anchor.page.coerceAtLeast(1)
+                val anchorX = anchor.cellX.coerceIn(0, cols - 1)
+                val anchorY = anchor.cellY.coerceIn(0, rows - 1)
+
+                matched.forEach { db.deleteHomeItem(it.id) }
+                db.insertHomeItem(
+                    HomeItem.Folder(
+                        id = 0L,
+                        page = anchorPage,
+                        cellX = anchorX,
+                        cellY = anchorY,
+                        isDock = false,
+                        title = title.ifBlank { "Папка" },
+                        members = mergedMembers
+                    )
+                )
+                _homeItems.value = db.loadAllHomeItems()
+            }
         }
     }
 
     fun createFolderWithApps(page: Int, title: String, members: List<ComponentKey>) {
         if (members.isEmpty()) return
         scope.launch {
-            val prefs = _prefs.value
-            val items = db.loadAllHomeItems()
-            val freeCell = findFirstFreeCell(items, page.coerceAtLeast(1), prefs.gridCols, prefs.gridRows)
-            db.insertHomeItem(
-                HomeItem.Folder(
-                    id = 0L,
-                    page = freeCell.first,
-                    cellX = freeCell.second,
-                    cellY = freeCell.third,
-                    isDock = false,
-                    title = title.ifBlank { "Папка" },
-                    members = members.distinct()
+            synchronized(homeItemsMutationLock) {
+                val prefs = _prefs.value
+                val cols = prefs.gridCols.coerceIn(LauncherPrefs.GRID_COLS_RANGE)
+                val rows = prefs.gridRows.coerceIn(LauncherPrefs.GRID_ROWS_RANGE)
+                val items = db.loadAllHomeItems()
+                val freeCell = findFirstFreeCell(items, page.coerceAtLeast(1), cols, rows)
+                db.insertHomeItem(
+                    HomeItem.Folder(
+                        id = 0L,
+                        page = freeCell.first,
+                        cellX = freeCell.second,
+                        cellY = freeCell.third,
+                        isDock = false,
+                        title = title.ifBlank { "Папка" },
+                        members = members.distinct()
+                    )
                 )
-            )
-            _homeItems.value = db.loadAllHomeItems()
+                _homeItems.value = db.loadAllHomeItems()
+            }
         }
     }
 
     fun updateFolder(folder: HomeItem.Folder) {
         scope.launch {
-            if (folder.members.isEmpty()) {
-                db.deleteHomeItem(folder.id)
-            } else {
-                db.updateHomeItem(folder)
+            synchronized(homeItemsMutationLock) {
+                if (folder.members.isEmpty()) {
+                    db.deleteHomeItem(folder.id)
+                } else {
+                    db.updateHomeItem(folder)
+                }
+                _homeItems.value = db.loadAllHomeItems()
             }
-            _homeItems.value = db.loadAllHomeItems()
         }
     }
 
     fun setFolderCoverMode(folderId: Long, isCover: Boolean) {
         scope.launch {
-            db.setFolderCoverMode(folderId, isCover)
-            _homeItems.value = db.loadAllHomeItems()
+            synchronized(homeItemsMutationLock) {
+                db.setFolderCoverMode(folderId, isCover)
+                _homeItems.value = db.loadAllHomeItems()
+            }
         }
     }
 
@@ -716,8 +1054,10 @@ class LauncherRepository private constructor(private val appContext: Context) {
 
     fun removeHomeItem(itemId: Long) {
         scope.launch {
-            db.deleteHomeItem(itemId)
-            _homeItems.value = db.loadAllHomeItems()
+            synchronized(homeItemsMutationLock) {
+                db.deleteHomeItem(itemId)
+                _homeItems.value = db.loadAllHomeItems()
+            }
         }
     }
 
@@ -730,65 +1070,67 @@ class LauncherRepository private constructor(private val appContext: Context) {
         isFocusSlot: Boolean
     ) {
         scope.launch {
-            val prefs = _prefs.value
-            val items = db.loadAllHomeItems()
-            if (isFocusSlot) {
-                // Only 1 top widget slot on Focus Page
-                items.filterIsInstance<HomeItem.Widget>().filter { it.isFocusSlot }.forEach {
-                    db.deleteHomeItem(it.id)
+            synchronized(homeItemsMutationLock) {
+                val prefs = _prefs.value
+                val cols = prefs.gridCols.coerceIn(LauncherPrefs.GRID_COLS_RANGE)
+                val rows = prefs.gridRows.coerceIn(LauncherPrefs.GRID_ROWS_RANGE)
+                val items = db.loadAllHomeItems()
+                if (isFocusSlot) {
+                    // Only 1 top widget slot on Focus Page
+                    items.filterIsInstance<HomeItem.Widget>().filter { it.isFocusSlot }.forEach {
+                        db.deleteHomeItem(it.id)
+                    }
+                    db.insertHomeItem(
+                        HomeItem.Widget(
+                            id = 0L,
+                            page = 0,
+                            cellX = 0,
+                            cellY = 0,
+                            spanX = cols,
+                            spanY = 1,
+                            appWidgetId = appWidgetId,
+                            provider = provider,
+                            isFocusSlot = true
+                        )
+                    )
+                } else {
+                    val clampedSpanX = spanX.coerceIn(1, cols)
+                    val clampedSpanY = spanY.coerceIn(1, rows)
+                    val cell = findFreeBlock(items, page.coerceAtLeast(1), cols, rows, clampedSpanX, clampedSpanY)
+                    db.insertHomeItem(
+                        HomeItem.Widget(
+                            id = 0L,
+                            page = cell.first,
+                            cellX = cell.second,
+                            cellY = cell.third,
+                            spanX = clampedSpanX,
+                            spanY = clampedSpanY,
+                            appWidgetId = appWidgetId,
+                            provider = provider,
+                            isFocusSlot = false
+                        )
+                    )
                 }
-                db.insertHomeItem(
-                    HomeItem.Widget(
-                        id = 0L,
-                        page = 0,
-                        cellX = 0,
-                        cellY = 0,
-                        spanX = prefs.gridCols,
-                        spanY = 1,
-                        appWidgetId = appWidgetId,
-                        provider = provider,
-                        isFocusSlot = true
-                    )
-                )
-            } else {
-                val clampedSpanX = spanX.coerceIn(1, prefs.gridCols)
-                val clampedSpanY = spanY.coerceIn(1, prefs.gridRows)
-                val cell = findFreeBlock(items, page.coerceAtLeast(1), prefs.gridCols, prefs.gridRows, clampedSpanX, clampedSpanY)
-                db.insertHomeItem(
-                    HomeItem.Widget(
-                        id = 0L,
-                        page = cell.first,
-                        cellX = cell.second,
-                        cellY = cell.third,
-                        spanX = clampedSpanX,
-                        spanY = clampedSpanY,
-                        appWidgetId = appWidgetId,
-                        provider = provider,
-                        isFocusSlot = false
-                    )
-                )
+                _homeItems.value = db.loadAllHomeItems()
             }
-            _homeItems.value = db.loadAllHomeItems()
         }
     }
 
     fun updateWidgetBinding(itemId: Long, newAppWidgetId: Int) {
         scope.launch {
-            val item = db.loadAllHomeItems().firstOrNull { it.id == itemId } as? HomeItem.Widget ?: return@launch
-            db.updateHomeItem(item.copy(appWidgetId = newAppWidgetId))
-            _homeItems.value = db.loadAllHomeItems()
+            synchronized(homeItemsMutationLock) {
+                val item = db.loadAllHomeItems().firstOrNull { it.id == itemId } as? HomeItem.Widget ?: return@launch
+                db.updateHomeItem(item.copy(appWidgetId = newAppWidgetId))
+                _homeItems.value = db.loadAllHomeItems()
+            }
         }
     }
 
     fun resizeWidget(itemId: Long, newSpanX: Int, newSpanY: Int) {
-        scope.launch {
-            val prefs = _prefs.value
-            val item = db.loadAllHomeItems().firstOrNull { it.id == itemId } as? HomeItem.Widget ?: return@launch
-            val clampedX = newSpanX.coerceIn(1, prefs.gridCols - item.cellX)
-            val clampedY = newSpanY.coerceIn(1, prefs.gridRows - item.cellY)
-            db.updateHomeItem(item.copy(spanX = clampedX, spanY = clampedY))
-            _homeItems.value = db.loadAllHomeItems()
-        }
+        val current = _homeItems.value.firstOrNull { it.id == itemId }
+            ?: db.loadAllHomeItems().firstOrNull { it.id == itemId }
+            ?: return
+        resizeHomeItemBounds(itemId, current.cellX, current.cellY, newSpanX, newSpanY)
     }
 
     fun upsertNeuralExtension(
@@ -796,51 +1138,59 @@ class LauncherRepository private constructor(private val appContext: Context) {
         placeOnDesktopPage: Int? = null
     ) {
         scope.launch {
-            db.upsertNeuralExtension(ext)
-            if (placeOnDesktopPage != null && ext.kind == ExtensionKind.MICRO_WIDGET) {
-                val prefs = _prefs.value
-                val items = db.loadAllHomeItems()
-                val alreadyOnGrid = items.any { it is HomeItem.NeuralWidget && it.extensionId == ext.id }
-                if (!alreadyOnGrid) {
-                    val spanX = prefs.gridCols.coerceAtLeast(2)
-                    val spanY = 1
-                    val cell = findFreeBlock(items, placeOnDesktopPage.coerceAtLeast(1), prefs.gridCols, prefs.gridRows, spanX, spanY)
-                    db.insertHomeItem(
-                        HomeItem.NeuralWidget(
-                            id = 0L,
-                            page = cell.first,
-                            cellX = cell.second,
-                            cellY = cell.third,
-                            spanX = spanX,
-                            spanY = spanY,
-                            extensionId = ext.id
+            synchronized(homeItemsMutationLock) {
+                db.upsertNeuralExtension(ext)
+                if (placeOnDesktopPage != null && ext.kind == ExtensionKind.MICRO_WIDGET) {
+                    val prefs = _prefs.value
+                    val cols = prefs.gridCols.coerceIn(LauncherPrefs.GRID_COLS_RANGE)
+                    val rows = prefs.gridRows.coerceIn(LauncherPrefs.GRID_ROWS_RANGE)
+                    val items = db.loadAllHomeItems()
+                    val alreadyOnGrid = items.any { it is HomeItem.NeuralWidget && it.extensionId == ext.id }
+                    if (!alreadyOnGrid) {
+                        val spanX = cols.coerceAtLeast(2)
+                        val spanY = 1
+                        val cell = findFreeBlock(items, placeOnDesktopPage.coerceAtLeast(1), cols, rows, spanX, spanY)
+                        db.insertHomeItem(
+                            HomeItem.NeuralWidget(
+                                id = 0L,
+                                page = cell.first,
+                                cellX = cell.second,
+                                cellY = cell.third,
+                                spanX = spanX,
+                                spanY = spanY,
+                                extensionId = ext.id
+                            )
                         )
-                    )
+                    }
                 }
+                _neuralExtensions.value = db.loadAllNeuralExtensions()
+                _homeItems.value = db.loadAllHomeItems()
             }
-            _neuralExtensions.value = db.loadAllNeuralExtensions()
-            _homeItems.value = db.loadAllHomeItems()
         }
     }
 
     fun addNeuralWidgetToDesktop(extensionId: String, preferredPage: Int = 1) {
         scope.launch {
-            val prefs = _prefs.value
-            val items = db.loadAllHomeItems()
-            val spanX = prefs.gridCols.coerceAtLeast(2)
-            val cell = findFreeBlock(items, preferredPage.coerceAtLeast(1), prefs.gridCols, prefs.gridRows, spanX, 1)
-            db.insertHomeItem(
-                HomeItem.NeuralWidget(
-                    id = 0L,
-                    page = cell.first,
-                    cellX = cell.second,
-                    cellY = cell.third,
-                    spanX = spanX,
-                    spanY = 1,
-                    extensionId = extensionId
+            synchronized(homeItemsMutationLock) {
+                val prefs = _prefs.value
+                val cols = prefs.gridCols.coerceIn(LauncherPrefs.GRID_COLS_RANGE)
+                val rows = prefs.gridRows.coerceIn(LauncherPrefs.GRID_ROWS_RANGE)
+                val items = db.loadAllHomeItems()
+                val spanX = cols.coerceAtLeast(2)
+                val cell = findFreeBlock(items, preferredPage.coerceAtLeast(1), cols, rows, spanX, 1)
+                db.insertHomeItem(
+                    HomeItem.NeuralWidget(
+                        id = 0L,
+                        page = cell.first,
+                        cellX = cell.second,
+                        cellY = cell.third,
+                        spanX = spanX,
+                        spanY = 1,
+                        extensionId = extensionId
+                    )
                 )
-            )
-            _homeItems.value = db.loadAllHomeItems()
+                _homeItems.value = db.loadAllHomeItems()
+            }
         }
     }
 
@@ -870,9 +1220,11 @@ class LauncherRepository private constructor(private val appContext: Context) {
 
     fun deleteNeuralExtension(id: String) {
         scope.launch {
-            db.deleteNeuralExtension(id)
-            _neuralExtensions.value = db.loadAllNeuralExtensions()
-            _homeItems.value = db.loadAllHomeItems()
+            synchronized(homeItemsMutationLock) {
+                db.deleteNeuralExtension(id)
+                _neuralExtensions.value = db.loadAllNeuralExtensions()
+                _homeItems.value = db.loadAllHomeItems()
+            }
         }
     }
 
@@ -943,7 +1295,7 @@ class LauncherRepository private constructor(private val appContext: Context) {
     }
 
     fun buildBackupPayload(): BackupPayload = BackupPayload(
-        schemaVersion = 5,
+        schemaVersion = 6,
         prefs = _prefs.value,
         overrides = db.loadAllOverrides().values.toList(),
         homeItems = db.loadAllHomeItems(),
@@ -953,17 +1305,19 @@ class LauncherRepository private constructor(private val appContext: Context) {
 
     fun restoreFromBackupPayload(payload: BackupPayload) {
         prefsStore.save(payload.prefs)
-        _prefs.value = payload.prefs
-        synchronized(tagsDbLock) {
-            db.replaceAllFromBackup(
-                overrides = payload.overrides,
-                items = payload.homeItems,
-                neuralExtensions = payload.neuralExtensions,
-                appTags = payload.appTags,
-                replaceAppTags = payload.schemaVersion >= 5 || payload.appTags.isNotEmpty()
-            )
-            val refreshedTags = db.loadAllTags()
-            synchronized(tagsLock) { _appTags.value = refreshedTags }
+        _prefs.value = prefsStore.load()
+        synchronized(homeItemsMutationLock) {
+            synchronized(tagsDbLock) {
+                db.replaceAllFromBackup(
+                    overrides = payload.overrides,
+                    items = payload.homeItems,
+                    neuralExtensions = payload.neuralExtensions,
+                    appTags = payload.appTags,
+                    replaceAppTags = payload.schemaVersion >= 5 || payload.appTags.isNotEmpty()
+                )
+                val refreshedTags = db.loadAllTags()
+                synchronized(tagsLock) { _appTags.value = refreshedTags }
+            }
         }
         prefsStore.markSeeded()
         if (payload.neuralExtensions.isNotEmpty()) prefsStore.markNeuralSeeded()
@@ -1014,7 +1368,8 @@ class LauncherRepository private constructor(private val appContext: Context) {
                         notificationCount = notif?.count ?: 0,
                         notificationPreview = notif?.previewLine,
                         versionCode = verCode,
-                        category = category
+                        category = category,
+                        focusBucket = override?.focusProfile ?: AppFocusBucket.ANY
                     )
                 )
             }
@@ -1114,25 +1469,14 @@ class LauncherRepository private constructor(private val appContext: Context) {
         rows: Int,
         spanX: Int,
         spanY: Int
-    ): Triple<Int, Int, Int> {
-        var page = startPage.coerceAtLeast(1)
-        while (page < 20) {
-            val pageItems = items.filter { !it.isDock && it.page == page }
-            for (y in 0..(rows - spanY)) {
-                for (x in 0..(cols - spanX)) {
-                    val collides = pageItems.any { item ->
-                        x < item.cellX + item.spanX &&
-                            x + spanX > item.cellX &&
-                            y < item.cellY + item.spanY &&
-                            y + spanY > item.cellY
-                    }
-                    if (!collides) return Triple(page, x, y)
-                }
-            }
-            page++
-        }
-        return Triple(startPage, 0, 0)
-    }
+    ): Triple<Int, Int, Int> = GridCollisionHelper.findFirstFreeBlock(
+        items = items,
+        startPage = startPage,
+        cols = cols,
+        rows = rows,
+        spanX = spanX,
+        spanY = spanY
+    )
 
     companion object {
         @Volatile

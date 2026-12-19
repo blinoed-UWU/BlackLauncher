@@ -14,7 +14,7 @@ body:
     attributes:
       label: Версия Black Launcher
       description: Указана в Настройках лаунчера или в имени APK-файла.
-      placeholder: "v5.0.0 (code 5)"
+      placeholder: "v6.0.0 (code 6)"
     validations:
       required: true
 

@@ -136,7 +136,7 @@ object FolderAndActionDialogs {
 
         addActionRow("✏️ Переименовать ярлык") {
             showRenameDialog(context, "Переименовать", app.displayLabel) { newName ->
-                repo.renameApp(app.key, newName)
+                repo.renameApp(app.key, newName?.trim()?.ifEmpty { null })
             }
         }
 
@@ -162,13 +162,7 @@ object FolderAndActionDialogs {
         }
 
         addActionRow("🗑 Удалить приложение", UiKit.COLOR_DANGER) {
-            runCatching {
-                @Suppress("DEPRECATION")
-                context.startActivity(
-                    Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.key.packageName, null))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            }
+            UiKit.uninstallOrOpenAppInfo(context, app.key.packageName)
         }
 
         sheet.setSheetContent(container)

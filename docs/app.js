@@ -85,7 +85,7 @@
     });
     if (stageImg) {
       stageImg.src = tab.dataset.src || '';
-      stageImg.alt = tab.dataset.title || 'Black Launcher скриншот';
+      stageImg.alt = tab.dataset.title || 'Black Launcher v6.0.0 скриншот';
     }
     if (stageTitle) stageTitle.textContent = tab.dataset.title || '';
     if (stageDesc) stageDesc.textContent = tab.dataset.desc || '';
@@ -108,17 +108,30 @@
     });
   });
 
-  // --- 3. Interactive Live Phone Atelier ---
+  // --- 3. Interactive Live Phone Atelier v6.0.0 ---
   const atelierPhone = document.getElementById('atelierPhone');
   const atelierHint = document.getElementById('atelierHint');
   const surfaceSpecText = document.getElementById('surfaceSpecText');
+  const ambientSpecText = document.getElementById('ambientSpecText');
   const accentContrastBadge = document.getElementById('accentContrastBadge');
+  const toggleMonarchLock = document.getElementById('toggleMonarchLock');
+  const toggleDevHud = document.getElementById('toggleDevHud');
+  const devHudPill = document.getElementById('devHudPill');
 
   const SURFACE_DESCRIPTIONS = {
     oled: 'Pure OLED · 0 буфера обоев',
     smoked: 'Smoked Glass · обои + Specular Top Rim',
     liquid: 'Liquid Frosted · GPU RenderEffect + Specular Rim'
   };
+
+  const AMBIENT_DESCRIPTIONS = {
+    none: 'Чистый OLED (#000000) · 0% idle CPU',
+    stardust: 'Звёздная пыль · параллакс при свайпе',
+    dots: 'Швейцарская сетка точек · 0 Bitmap',
+    monarch: 'Контуры Monarch · процедурный Canvas'
+  };
+
+  let monarchLocked = true;
 
   function setAtelierHint(msg) {
     if (atelierHint) atelierHint.textContent = msg;
@@ -145,7 +158,68 @@
     });
   });
 
-  // 3b. Accent palette switcher
+  // 3b. Ambient OLED Canvas switcher + Monarch 20dp lock + Live FPS/RAM HUD
+  const ambientBtns = Array.from(document.querySelectorAll('[data-ambient]'));
+  ambientBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const style = btn.dataset.ambient || 'none';
+      ambientBtns.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      if (atelierPhone) {
+        atelierPhone.classList.remove('ambient-none', 'ambient-stardust', 'ambient-dots', 'ambient-monarch');
+        atelierPhone.classList.add(`ambient-${style}`);
+      }
+      if (ambientSpecText) {
+        ambientSpecText.textContent = AMBIENT_DESCRIPTIONS[style] || style;
+      }
+      setAtelierHint(`AmbientOledCanvasView: ${AMBIENT_DESCRIPTIONS[style]} (перерисовка только на onPageScrolled).`);
+    });
+  });
+
+  const bentoSpanBadge = document.getElementById('bentoSpanBadge');
+  let currentAppSpan = '2x2';
+
+  function updateBentoMetaBadge() {
+    if (!bentoSpanBadge) return;
+    const label = currentAppSpan.replace('x', '×');
+    bentoSpanBadge.textContent = monarchLocked ? `${label} · 20dp` : `${label} · Auto`;
+  }
+
+  if (toggleMonarchLock && atelierPhone) {
+    toggleMonarchLock.addEventListener('click', () => {
+      monarchLocked = !monarchLocked;
+      atelierPhone.classList.toggle('monarch-locked', monarchLocked);
+      toggleMonarchLock.classList.toggle('is-active', monarchLocked);
+      toggleMonarchLock.setAttribute('aria-pressed', String(monarchLocked));
+      toggleMonarchLock.textContent = monarchLocked ? 'Monarch 20dp углы: Вкл' : 'Monarch 20dp углы: Выкл';
+      updateBentoMetaBadge();
+      setAtelierHint(
+        monarchLocked
+          ? 'Monarch G2 20dp Corner Lock включён: все крупные карточки 2×1 и 2×2 держат единый радиус 20dp без растяжения углов.'
+          : 'Monarch Corner Lock выключен: углы карточек масштабируются пропорционально размеру.'
+      );
+    });
+  }
+
+  if (toggleDevHud && devHudPill) {
+    toggleDevHud.addEventListener('click', () => {
+      const enabled = devHudPill.hidden;
+      devHudPill.hidden = !enabled;
+      toggleDevHud.classList.toggle('is-active', enabled);
+      toggleDevHud.setAttribute('aria-pressed', String(enabled));
+      toggleDevHud.textContent = enabled ? 'Live FPS/RAM HUD: Вкл' : 'Live FPS/RAM HUD: Выкл';
+      setAtelierHint(
+        enabled
+          ? 'DevFpsHudView активен: 60 FPS · 6.0 МБ (Choreographer автоматически отключается в onPause и при скрытии).'
+          : 'DevFpsHudView скрыт: 0 фоновых вызовов Choreographer.FrameCallback.'
+      );
+    });
+  }
+
+  // 3c. Accent palette switcher
   const swatchBtns = Array.from(document.querySelectorAll('[data-accent]'));
   swatchBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -175,13 +249,18 @@
     });
   });
 
-  // 3c. Mode switcher (Focus / Grid / Drawer)
+  // 3d. Mode switcher (Grid / Focus / Drawer) with parallax shift
   const modeBtns = Array.from(document.querySelectorAll('[data-mode]'));
   const modeViews = Array.from(document.querySelectorAll('[data-mode-view]'));
   const MODE_HINTS = {
-    focus: 'Фокус-экран: листайте Focus Widget Stack или нажмите на пилюлю Telegram с живым уведомлением.',
-    grid: 'Сетка с Cover-папками: короткий тап запускает 1-е приложение папки, кнопка ⌃ раскрывает всю папку.',
-    drawer: 'App Drawer: введите #работа, #00E5FF, 0xff, дата +14 или + заметка, и поводите по волновому алфавиту справа.'
+    grid: 'Bento-сетка v6: переключайте размер 1×1 / 2×1 / 2×2 или запускайте приложения в 1 тап прямо из папки «Работа» 2×2.',
+    focus: 'Фокус v6: переключайте расписание («Авто · Работа · Вечер · Все») и позицию строки поиска (Снизу / Сверху).',
+    drawer: 'Drawer v6: нажмите «✦ Спросить ИИ» или поисковик без разрешения INTERNET, введите #00E5FF или потяните волну букв.'
+  };
+  const MODE_PARALLAX = {
+    grid: '0px',
+    focus: '-7px',
+    drawer: '-14px'
   };
 
   function switchAtelierMode(mode) {
@@ -193,14 +272,360 @@
     modeViews.forEach((v) => {
       v.classList.toggle('is-active', v.dataset.modeView === mode);
     });
+    if (atelierPhone) {
+      atelierPhone.style.setProperty('--parallax-x', MODE_PARALLAX[mode] || '0px');
+    }
     setAtelierHint(MODE_HINTS[mode] || '');
   }
 
   modeBtns.forEach((btn) => {
-    btn.addEventListener('click', () => switchAtelierMode(btn.dataset.mode || 'focus'));
+    btn.addEventListener('click', () => switchAtelierMode(btn.dataset.mode || 'grid'));
   });
 
-  // 3d. Focus Widget Stack (Swipeable + Buttons + Dots)
+  // 3e. Grid Mode v6: 2D Resizable Bento Cards + Live 2x2 Interactive Folder + Cover Folders
+  const bentoAppCard = document.getElementById('bentoAppCard');
+  const bentoFolderCard = document.getElementById('bentoFolderCard');
+  const bentoPresetBtns = Array.from(document.querySelectorAll('[data-bento-preset]'));
+  const cycleAppSpanBtn = document.getElementById('cycleAppSpanBtn');
+  const bentoAppLaunch = document.getElementById('bentoAppLaunch');
+  const gridMockToast = document.getElementById('gridMockToast');
+
+  let currentFolderSpan = '2x2';
+
+  function applySpanClass(el, span) {
+    if (!el) return;
+    el.classList.remove('span-1x1', 'span-2x1', 'span-2x2');
+    el.classList.add(`span-${span}`);
+    el.dataset.span = span;
+  }
+
+  function updateFolderTitle(span) {
+    const titleEl = bentoFolderCard?.querySelector('.bento-folder-title');
+    if (!titleEl) return;
+    titleEl.textContent = span === '1x1' ? 'Работа' : `Работа · ${span.replace('x', '×')}`;
+  }
+
+  function setBentoPreset(span) {
+    currentAppSpan = span;
+    currentFolderSpan = span;
+    applySpanClass(bentoAppCard, span);
+    applySpanClass(bentoFolderCard, span);
+    updateBentoMetaBadge();
+    updateFolderTitle(span);
+    bentoPresetBtns.forEach((btn) => {
+      const active = btn.dataset.bentoPreset === span;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    const human = span.replace('x', '×');
+    const msg =
+      span === '2x2'
+        ? '2×2 Bento: Telegram показывает ярлыки действий, а папка «Работа» запускает все 4 приложения в 1 тап!'
+        : span === '2x1'
+        ? '2×1 Bento: компактные горизонтальные карточки с живым превью уведомлений и мини-рядом папки.'
+        : '1×1 Классика: стандартная плотная сетка иконок и папок.';
+    if (gridMockToast) gridMockToast.textContent = msg;
+    setAtelierHint(`GridCollisionHelper (${human}): ${msg}`);
+  }
+
+  bentoPresetBtns.forEach((btn) => {
+    btn.addEventListener('click', () => setBentoPreset(btn.dataset.bentoPreset || '2x2'));
+  });
+
+  if (cycleAppSpanBtn) {
+    const order = ['2x2', '1x1', '2x1'];
+    cycleAppSpanBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const next = order[(order.indexOf(currentAppSpan) + 1) % order.length];
+      currentAppSpan = next;
+      applySpanClass(bentoAppCard, next);
+      updateBentoMetaBadge();
+      bentoPresetBtns.forEach((btn) => {
+        const active = btn.dataset.bentoPreset === next && currentFolderSpan === next;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+      const msg = `4-Way Resize: карточка Telegram изменена до ${next.replace('x', '×')} без пересечений сетки.`;
+      if (gridMockToast) gridMockToast.textContent = msg;
+      setAtelierHint(msg);
+    });
+  }
+
+  if (bentoAppLaunch) {
+    const triggerApp = () => {
+      const msg = `Запуск Telegram (${currentAppSpan.replace('x', '×')} Bento · 75% кэша иконок остаётся горячим в RAM)`;
+      if (gridMockToast) gridMockToast.textContent = msg;
+      setAtelierHint(msg);
+    };
+    bentoAppLaunch.addEventListener('click', triggerApp);
+    bentoAppLaunch.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        triggerApp();
+      }
+    });
+  }
+
+  document.querySelectorAll('[data-shortcut]').forEach((chip) => {
+    chip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const sc = chip.dataset.shortcut || 'Ярлык';
+      const msg = `LauncherApps Shortcut из Bento 2×2: «${sc}»`;
+      if (gridMockToast) gridMockToast.textContent = msg;
+      setAtelierHint(msg);
+    });
+  });
+
+  const COVER_FOLDERS = {
+    work: {
+      title: 'Папка «Работа» (все 6 приложений)',
+      apps: ['Заметки', 'Почта', 'GitHub', 'Терминал', 'Календарь', 'Документы']
+    },
+    media: {
+      title: 'Папка «Медиа» (Cover)',
+      apps: ['Музыка', 'Подкасты', 'Галерея', 'Видео']
+    }
+  };
+  const coverSheet = document.getElementById('coverSheet');
+  const coverSheetTitle = document.getElementById('coverSheetTitle');
+  const coverSheetApps = document.getElementById('coverSheetApps');
+  const coverSheetClose = document.getElementById('coverSheetClose');
+
+  function openCoverFolder(folderId) {
+    const folder = COVER_FOLDERS[folderId];
+    if (!folder || !coverSheet || !coverSheetTitle || !coverSheetApps) return;
+    coverSheetTitle.textContent = folder.title;
+    coverSheetApps.innerHTML = '';
+    folder.apps.forEach((appName) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cover-sub-btn';
+      btn.innerHTML = `<strong>${appName.slice(0, 2).toUpperCase()}</strong><span>${appName}</span>`;
+      btn.addEventListener('click', () => {
+        coverSheet.hidden = true;
+        const msg = `Запуск «${appName}» из раскрытой папки`;
+        if (gridMockToast) gridMockToast.textContent = msg;
+        setAtelierHint(msg);
+      });
+      coverSheetApps.appendChild(btn);
+    });
+    coverSheet.hidden = false;
+    const msg = `Открыта полная шторка: ${folder.title}.`;
+    if (gridMockToast) gridMockToast.textContent = msg;
+    setAtelierHint(msg);
+  }
+
+  document.querySelectorAll('[data-quad-app]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (currentFolderSpan === '1x1') {
+        openCoverFolder('work');
+        return;
+      }
+      const appName = btn.dataset.quadApp || 'Приложение';
+      const msg = `1-тап запуск «${appName}» прямо из живой папки «Работа» (${currentFolderSpan.replace('x', '×')}) без диалога!`;
+      if (gridMockToast) gridMockToast.textContent = msg;
+      setAtelierHint(msg);
+    });
+  });
+
+  document.querySelectorAll('[data-cover-primary]').forEach((tile) => {
+    let downY = null;
+    tile.addEventListener('pointerdown', (e) => { downY = e.clientY; });
+    tile.addEventListener('pointerup', (e) => {
+      if (downY !== null && downY - e.clientY > 24) {
+        openCoverFolder(tile.dataset.coverId);
+        downY = null;
+        return;
+      }
+      downY = null;
+    });
+    tile.addEventListener('click', () => {
+      const primary = tile.dataset.coverPrimary;
+      const msg = `Cover-папка «Медиа»: одиночный тап мгновенно запустил «${primary}»`;
+      if (gridMockToast) gridMockToast.textContent = msg;
+      setAtelierHint(msg);
+    });
+  });
+
+  document.querySelectorAll('[data-open-folder]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openCoverFolder(btn.dataset.openFolder);
+    });
+  });
+
+  if (coverSheetClose && coverSheet) {
+    coverSheetClose.addEventListener('click', () => {
+      coverSheet.hidden = true;
+    });
+  }
+
+  document.querySelectorAll('[data-simple-app]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const app = btn.dataset.simpleApp;
+      const msg = `Запуск «${app}» (O(1) запись SQLite incrementLaunchCount)`;
+      if (gridMockToast) gridMockToast.textContent = msg;
+      setAtelierHint(msg);
+    });
+  });
+
+  // 3f. Focus Mode v6: Scheduled Focus Profiles + QSB Top/Bottom/Hidden + 4-Card Widget Stack
+  const FOCUS_FAVORITES = [
+    {
+      name: 'Telegram',
+      glyph: 'TG',
+      badge: '2',
+      bucket: 'work',
+      notif: 'Алексей: Миграция SQLite v4 → v5 прошла чисто'
+    },
+    {
+      name: 'Почта',
+      glyph: 'ML',
+      badge: '1',
+      bucket: 'work',
+      notif: 'GitHub CI: Privacy & APK Size Gate PASS'
+    },
+    {
+      name: 'Терминал',
+      glyph: '>_',
+      badge: '',
+      bucket: 'work',
+      notif: '#работа · SSH и локальные скрипты'
+    },
+    {
+      name: 'Плеер',
+      glyph: '♫',
+      badge: '',
+      bucket: 'evening',
+      notif: 'Сейчас играет · Synth OLED Mix'
+    },
+    {
+      name: 'Подкасты',
+      glyph: '◎',
+      badge: '1',
+      bucket: 'evening',
+      notif: 'Новый выпуск · Инженерия Android Views'
+    },
+    {
+      name: 'Книги',
+      glyph: '▤',
+      badge: '',
+      bucket: 'evening',
+      notif: '#вечер · Страница 148 из 310'
+    }
+  ];
+
+  const SCHEDULE_META = {
+    auto: {
+      subtitle: 'Пятница · Авто: Работа (09–18)',
+      toast: 'Авто-расписание (будни 09:00–18:00): активен профиль «Работа».'
+    },
+    work: {
+      subtitle: 'Профиль Фокуса: Работа и учёба',
+      toast: 'Профиль «Работа»: скрыты развлекательные приложения, оставлены рабочие инструменты.'
+    },
+    evening: {
+      subtitle: 'Профиль Фокуса: Вечер и отдых',
+      toast: 'Профиль «Вечер» (поддержка ночных окон 22:00–07:00): музыка, подкасты и чтение.'
+    },
+    all: {
+      subtitle: 'Профиль Фокуса: Все избранные',
+      toast: 'Показан объединённый список избранных приложений.'
+    }
+  };
+
+  const focusFavList = document.getElementById('focusFavList');
+  const focusScheduleSubtitle = document.getElementById('focusScheduleSubtitle');
+  const focusMockToast = document.getElementById('focusMockToast');
+  const schedChips = Array.from(document.querySelectorAll('[data-schedule]'));
+
+  function renderFocusFavorites(mode) {
+    if (!focusFavList) return;
+    const effective = mode === 'auto' ? 'work' : mode;
+    const visible =
+      effective === 'all'
+        ? FOCUS_FAVORITES.slice(0, 4)
+        : FOCUS_FAVORITES.filter((item) => item.bucket === effective);
+
+    focusFavList.innerHTML = '';
+    visible.forEach((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'fav-pill';
+      const badgeHtml = item.badge ? `<span class="fav-badge">${item.badge}</span>` : '';
+      btn.innerHTML = `
+        <span class="fav-icon">${item.glyph}</span>
+        <span class="fav-body">
+          <span class="fav-top">
+            <span class="fav-name">${item.name}</span>
+            ${badgeHtml}
+          </span>
+          <span class="fav-inline-notif">${item.notif}</span>
+        </span>
+      `;
+      btn.addEventListener('click', () => {
+        btn.classList.add('is-springing');
+        setTimeout(() => btn.classList.remove('is-springing'), 140);
+        const msg = `${item.name} · «${item.notif}»`;
+        if (focusMockToast) focusMockToast.textContent = msg;
+        setAtelierHint(msg);
+      });
+      focusFavList.appendChild(btn);
+    });
+
+    const meta = SCHEDULE_META[mode] || SCHEDULE_META.auto;
+    if (focusScheduleSubtitle) focusScheduleSubtitle.textContent = meta.subtitle;
+    if (focusMockToast) focusMockToast.textContent = meta.toast;
+  }
+
+  schedChips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const mode = chip.dataset.schedule || 'auto';
+      schedChips.forEach((c) => {
+        const active = c === chip;
+        c.classList.toggle('is-active', active);
+        c.setAttribute('aria-pressed', String(active));
+      });
+      renderFocusFavorites(mode);
+      setAtelierHint(`FocusScheduleResolver: ${SCHEDULE_META[mode]?.toast || mode}`);
+    });
+  });
+
+  renderFocusFavorites('auto');
+
+  // Focus QSB Position Toggle (Bottom / Top / Hidden)
+  const qsbPosToggle = document.getElementById('qsbPosToggle');
+  const focusQsbTop = document.getElementById('focusQsbTop');
+  const focusQsbBottom = document.getElementById('focusQsbBottom');
+  const QSB_MODES = [
+    { key: 'bottom', label: 'Поиск: Снизу', hint: 'Строка поиска внизу (под большой палец для управления одной рукой).' },
+    { key: 'top', label: 'Поиск: Сверху', hint: 'Строка поиска закреплена под часами Фокус-экрана.' },
+    { key: 'hidden', label: 'Поиск: Скрыт', hint: 'Строка поиска скрыта для максимального минимализма OLED.' }
+  ];
+  let qsbModeIdx = 0;
+
+  if (qsbPosToggle && focusQsbTop && focusQsbBottom) {
+    qsbPosToggle.addEventListener('click', () => {
+      qsbModeIdx = (qsbModeIdx + 1) % QSB_MODES.length;
+      const m = QSB_MODES[qsbModeIdx];
+      qsbPosToggle.textContent = m.label;
+      focusQsbBottom.hidden = m.key !== 'bottom';
+      focusQsbTop.hidden = m.key !== 'top';
+      if (focusMockToast) focusMockToast.textContent = m.hint;
+      setAtelierHint(m.hint);
+    });
+
+    [focusQsbBottom, focusQsbTop].forEach((bar) => {
+      bar.addEventListener('click', () => {
+        switchAtelierMode('drawer');
+        const omni = document.getElementById('atelierOmnibox');
+        if (omni) omni.focus();
+      });
+    });
+  }
+
+  // Focus Widget Stack (Swipeable + Buttons + Dots)
   const fwsCards = Array.from(document.querySelectorAll('.fws-card'));
   const fwsDots = Array.from(document.querySelectorAll('.fws-dot'));
   const fwsLabel = document.getElementById('fwsLabel');
@@ -276,112 +701,14 @@
       switchAtelierMode('drawer');
       const omni = document.getElementById('atelierOmnibox');
       if (omni) {
-        omni.value = '+ проверить волновой алфавит';
+        omni.value = '+ проверить Bento-папку 2×2';
         omni.dispatchEvent(new Event('input'));
         omni.focus();
       }
     });
   }
 
-  // Focus Favorite Pills tactile spring + notification feedback
-  const focusMockToast = document.getElementById('focusMockToast');
-  document.querySelectorAll('.fav-pill').forEach((pill) => {
-    pill.addEventListener('click', () => {
-      pill.classList.add('is-springing');
-      setTimeout(() => pill.classList.remove('is-springing'), 140);
-      const app = pill.dataset.app || 'Приложение';
-      const notif = pill.dataset.notif;
-      const msg = notif
-        ? `${app} · Inline-уведомление: «${notif}»`
-        : `${app} · Тактильный пружинный запуск (SpringAnimation)`;
-      if (focusMockToast) focusMockToast.textContent = msg;
-      setAtelierHint(msg);
-    });
-  });
-
-  // 3e. Grid Mode: Smart Launcher Cover Folders
-  const COVER_FOLDERS = {
-    work: {
-      title: 'Папка «Работа» (Cover)',
-      apps: ['Заметки', 'Почта', 'GitHub', 'Календарь']
-    },
-    media: {
-      title: 'Папка «Медиа» (Cover)',
-      apps: ['Музыка', 'Подкасты', 'Галерея', 'Видео']
-    }
-  };
-  const coverSheet = document.getElementById('coverSheet');
-  const coverSheetTitle = document.getElementById('coverSheetTitle');
-  const coverSheetApps = document.getElementById('coverSheetApps');
-  const coverSheetClose = document.getElementById('coverSheetClose');
-  const gridMockToast = document.getElementById('gridMockToast');
-
-  function openCoverFolder(folderId) {
-    const folder = COVER_FOLDERS[folderId];
-    if (!folder || !coverSheet || !coverSheetTitle || !coverSheetApps) return;
-    coverSheetTitle.textContent = folder.title;
-    coverSheetApps.innerHTML = '';
-    folder.apps.forEach((appName) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'cover-sub-btn';
-      btn.innerHTML = `<strong>${appName.slice(0, 2).toUpperCase()}</strong><span>${appName}</span>`;
-      btn.addEventListener('click', () => {
-        coverSheet.hidden = true;
-        const msg = `Запуск «${appName}» из Cover-папки`;
-        if (gridMockToast) gridMockToast.textContent = msg;
-        setAtelierHint(msg);
-      });
-      coverSheetApps.appendChild(btn);
-    });
-    coverSheet.hidden = false;
-    const msg = `Раскрыта Cover-папка: ${folder.title} (свайп вверх по иконке).`;
-    if (gridMockToast) gridMockToast.textContent = msg;
-    setAtelierHint(msg);
-  }
-
-  document.querySelectorAll('[data-cover-primary]').forEach((tile) => {
-    let downY = null;
-    tile.addEventListener('pointerdown', (e) => { downY = e.clientY; });
-    tile.addEventListener('pointerup', (e) => {
-      if (downY !== null && downY - e.clientY > 24) {
-        openCoverFolder(tile.dataset.coverId);
-        downY = null;
-        return;
-      }
-      downY = null;
-    });
-    tile.addEventListener('click', () => {
-      const primary = tile.dataset.coverPrimary;
-      const msg = `Одиночный тап по Cover-папке → мгновенный запуск «${primary}»`;
-      if (gridMockToast) gridMockToast.textContent = msg;
-      setAtelierHint(msg);
-    });
-  });
-
-  document.querySelectorAll('[data-open-folder]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openCoverFolder(btn.dataset.openFolder);
-    });
-  });
-
-  if (coverSheetClose && coverSheet) {
-    coverSheetClose.addEventListener('click', () => {
-      coverSheet.hidden = true;
-    });
-  }
-
-  document.querySelectorAll('[data-simple-app]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const app = btn.dataset.simpleApp;
-      const msg = `Запуск «${app}» с пружинным откликом`;
-      if (gridMockToast) gridMockToast.textContent = msg;
-      setAtelierHint(msg);
-    });
-  });
-
-  // 3f. Drawer Mode: #App Tags + Power Omnibox + Niagara Curved Wave Alphabet Rail
+  // 3g. Drawer Mode v6: Zero-Internet AI Handoff + #App Tags + Power Omnibox + Wave Alphabet Rail
   const MOCK_APPS = [
     { name: 'Аудиоплеер', letter: 'А', tags: ['медиа'] },
     { name: 'Браузер', letter: 'Б', tags: ['связь', 'инструменты'] },
@@ -400,16 +727,28 @@
   ];
   const WAVE_LETTERS = ['А', 'Б', 'В', 'Г', 'Д', 'З', 'К', 'М', 'Н', 'П', 'С', 'Т', 'Ф'];
 
+  const SEARCH_PROVIDERS = [
+    { name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=' },
+    { name: 'Google', url: 'https://www.google.com/search?q=' },
+    { name: 'Brave', url: 'https://search.brave.com/search?q=' },
+    { name: 'Yandex', url: 'https://ya.ru/search/?text=' }
+  ];
+  const AI_TARGETS = ['ChatGPT', 'Claude', 'Gemini', 'DeepSeek', 'Perplexity'];
+
   const atelierOmnibox = document.getElementById('atelierOmnibox');
   const drawerAppList = document.getElementById('drawerAppList');
   const omniResultCard = document.getElementById('omniResultCard');
   const mockScratchpadList = document.getElementById('mockScratchpadList');
   const waveRail = document.getElementById('waveRail');
   const waveLens = document.getElementById('waveLens');
+  const handoffAiBtn = document.getElementById('handoffAiBtn');
+  const handoffWebBtn = document.getElementById('handoffWebBtn');
   const tagChips = Array.from(document.querySelectorAll('.dtag-chip'));
 
   let activeDrawerTag = 'all';
   let activeWaveLetter = null;
+  let providerIdx = 0;
+  let aiTargetIdx = 0;
 
   function appendMockScratchpad(noteText) {
     if (!mockScratchpadList || !noteText) return;
@@ -417,6 +756,53 @@
     li.textContent = noteText;
     mockScratchpadList.prepend(li);
     setAtelierHint(`Заметка «${noteText}» добавлена в Focus Widget Stack → Быстрый блокнот.`);
+  }
+
+  function showHandoffSimulation(kind) {
+    if (!omniResultCard) return;
+    const query = (atelierOmnibox?.value || '').trim() || 'План релиза Android без доступа к сети';
+    if (atelierOmnibox && !atelierOmnibox.value.trim()) {
+      atelierOmnibox.value = query;
+    }
+    omniResultCard.innerHTML = '';
+
+    if (kind === 'ai') {
+      const target = AI_TARGETS[aiTargetIdx];
+      aiTargetIdx = (aiTargetIdx + 1) % AI_TARGETS.length;
+      const title = document.createElement('div');
+      title.innerHTML = `<strong>✦ ИИ-мост → ${target} (0 разрешений INTERNET)</strong>`;
+      const sub1 = document.createElement('div');
+      sub1.className = 'fws-sub';
+      sub1.textContent = `Запрос: «${query}»`;
+      const sub2 = document.createElement('div');
+      sub2.className = 'fws-sub';
+      sub2.innerHTML = 'Передача через системный <code>Intent.ACTION_SEND</code> (или буфер + <code>ACTION_VIEW</code>) · clearSearchOnLaunch.';
+      omniResultCard.appendChild(title);
+      omniResultCard.appendChild(sub1);
+      omniResultCard.appendChild(sub2);
+      omniResultCard.hidden = false;
+      setAtelierHint(`SearchHandoffHelper: запрос передан в ${target} через системный Intent без единого сетевого сокета в лаунчере.`);
+    } else {
+      const prov = SEARCH_PROVIDERS[providerIdx];
+      providerIdx = (providerIdx + 1) % SEARCH_PROVIDERS.length;
+      if (handoffWebBtn) handoffWebBtn.textContent = `${SEARCH_PROVIDERS[providerIdx].name} ▾`;
+      const title = document.createElement('div');
+      title.innerHTML = `<strong>Браузерный поиск → ${prov.name} (ACTION_VIEW)</strong>`;
+      const sub = document.createElement('div');
+      sub.className = 'fws-sub';
+      sub.textContent = `${prov.url}${encodeURIComponent(query).slice(0, 34)}…`;
+      omniResultCard.appendChild(title);
+      omniResultCard.appendChild(sub);
+      omniResultCard.hidden = false;
+      setAtelierHint(`SearchHandoffHelper: открыт системный браузер (${prov.name}). Следующий провайдер: ${SEARCH_PROVIDERS[providerIdx].name}.`);
+    }
+  }
+
+  if (handoffAiBtn) {
+    handoffAiBtn.addEventListener('click', () => showHandoffSimulation('ai'));
+  }
+  if (handoffWebBtn) {
+    handoffWebBtn.addEventListener('click', () => showHandoffSimulation('web'));
   }
 
   function evaluatePowerOmnibox(rawQuery) {
@@ -560,8 +946,8 @@
     if (!filtered.length) {
       const empty = document.createElement('div');
       empty.className = 'fws-sub';
-      empty.style.padding = '12px 6px';
-      empty.textContent = 'Совпадений среди приложений нет.';
+      empty.style.padding = '10px 6px';
+      empty.textContent = 'Локальных совпадений нет — нажмите «✦ Спросить ИИ» или поисковик выше (0 INTERNET).';
       drawerAppList.appendChild(empty);
       return;
     }
@@ -579,6 +965,15 @@
       tagSpan.textContent = `#${app.tags[0]}`;
       row.appendChild(nameSpan);
       row.appendChild(tagSpan);
+      row.addEventListener('click', () => {
+        if (atelierOmnibox && atelierOmnibox.value.trim()) {
+          atelierOmnibox.value = '';
+          renderDrawerApps();
+          setAtelierHint(`Запущено «${app.name}» (clearSearchOnLaunch автоматически очистил строку поиска).`);
+        } else {
+          setAtelierHint(`Запущено «${app.name}» из App Drawer.`);
+        }
+      });
       drawerAppList.appendChild(row);
     });
   }
@@ -595,9 +990,13 @@
       if (!atelierOmnibox) return;
       activeDrawerTag = 'all';
       tagChips.forEach((c) => c.classList.toggle('is-active', c.dataset.tag === 'all'));
-      atelierOmnibox.value = chip.dataset.omni || '';
+      const val = chip.dataset.omni || '';
+      atelierOmnibox.value = val;
       activeWaveLetter = null;
       renderDrawerApps();
+      if (val === 'Сводка задач на вечер') {
+        showHandoffSimulation('ai');
+      }
     });
   });
 
@@ -613,7 +1012,7 @@
       setAtelierHint(
         activeDrawerTag === 'all'
           ? 'Показаны все приложения.'
-          : `Фильтр Kvaesitso #App Tags: показаны приложения с тегом #${activeDrawerTag}.`
+          : `Фильтр #App Tags: показаны приложения с тегом #${activeDrawerTag}.`
       );
     });
   });
@@ -671,7 +1070,7 @@
       }
 
       renderDrawerApps();
-      setAtelierHint(`Волновой алфавит (Niagara Wave): быстрый переход к букве «${activeLetter}».`);
+      setAtelierHint(`Волновой алфавит + Scroll-Edge Haptics: переход к букве «${activeLetter}».`);
 
       if (keepBrief) {
         clearTimeout(waveRail._resetTimer);
@@ -729,14 +1128,14 @@
     const nums = (prompt.match(/\b\d{1,5}\b/g) || []).map((n) => parseInt(n, 10));
     const slug = `web_${Math.abs(prompt.split('').reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) | 0, 7)) % 99999}`;
 
-    if (hasAny(lower, ['тема', 'стиль', 'кибер', 'матрица', 'неон', 'theme'])) {
+    if (hasAny(lower, ['тема', 'стиль', 'кибер', 'матрица', 'неон', 'theme', 'void'])) {
       const mat = hasAny(lower, ['стекло', 'блюр', 'liquid', 'glass'])
         ? 'LIQUID_FROSTED_GLASS'
         : hasAny(lower, ['обои', 'smoked'])
         ? 'SMOKED_GLASS'
         : 'PURE_VOID_OLED';
       const clock = hasAny(lower, ['техно', 'моно', 'кибер', 'mono']) ? 'TECH_MONO' : 'VOID_STACKED';
-      const corner = hasAny(lower, ['круг']) ? 50 : hasAny(lower, ['квадрат', 'кибер', 'техно']) ? 16 : 26;
+      const corner = hasAny(lower, ['круг']) ? 50 : hasAny(lower, ['квадрат', 'кибер', 'техно']) ? 20 : 26;
       return {
         id: slug,
         title: prompt.replace(/#[0-9a-fA-F]{6}/g, '').trim().slice(0, 38) || 'Авторская тема',
@@ -751,7 +1150,7 @@
           clockStyle: clock,
           iconCornerPercent: corner,
           glassBlurRadius: 28,
-          dockRadiusDp: corner <= 18 ? 18 : 26
+          dockRadiusDp: corner <= 20 ? 20 : 26
         }
       };
     }
@@ -823,9 +1222,9 @@
       };
     }
 
-    if (hasAny(lower, ['прогресс дня', 'день с', 'day progress'])) {
-      const startHour = nums.find((n) => n >= 0 && n <= 23) ?? 7;
-      const endHour = nums.filter((n) => n >= 0 && n <= 23)[1] ?? 23;
+    if (hasAny(lower, ['прогресс дня', 'день с', 'day progress', 'рабочее окно'])) {
+      const startHour = nums.find((n) => n >= 0 && n <= 23) ?? 9;
+      const endHour = nums.filter((n) => n >= 0 && n <= 23)[1] ?? 18;
       return {
         id: slug,
         title: 'Прогресс дня',

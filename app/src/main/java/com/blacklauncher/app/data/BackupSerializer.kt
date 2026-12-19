@@ -1,9 +1,13 @@
 package com.blacklauncher.app.data
 
 import com.blacklauncher.app.model.AccentTheme
+import com.blacklauncher.app.model.AmbientCanvasStyle
+import com.blacklauncher.app.model.AppFocusBucket
 import com.blacklauncher.app.model.ClockStyle
 import com.blacklauncher.app.model.ComponentKey
 import com.blacklauncher.app.model.DoubleTapAction
+import com.blacklauncher.app.model.FocusProfileMode
+import com.blacklauncher.app.model.FocusSearchPosition
 import com.blacklauncher.app.model.FocusStyle
 import com.blacklauncher.app.model.HomeItem
 import com.blacklauncher.app.model.HomeKeyAction
@@ -18,8 +22,11 @@ import com.blacklauncher.app.model.WallpaperMode
 import com.blacklauncher.app.model.WindowAnimStyle
 import com.blacklauncher.app.neural.ExtensionKind
 import com.blacklauncher.app.neural.NeuralExtension
+import com.blacklauncher.app.util.AiAssistantTarget
+import com.blacklauncher.app.util.GridCollisionHelper
 import com.blacklauncher.app.util.JsonCodec
 import com.blacklauncher.app.util.JsonValue
+import com.blacklauncher.app.util.SearchProvider
 
 data class AppOverrideRecord(
     val key: ComponentKey,
@@ -27,11 +34,13 @@ data class AppOverrideRecord(
     val isHidden: Boolean,
     val isFavorite: Boolean,
     val favoriteRank: Int,
-    val launchCount: Int
+    val launchCount: Int,
+    val lastLaunchMs: Long = 0L,
+    val focusProfile: AppFocusBucket = AppFocusBucket.ANY
 )
 
 data class BackupPayload(
-    val schemaVersion: Int = 5,
+    val schemaVersion: Int = 6,
     val prefs: LauncherPrefs,
     val overrides: List<AppOverrideRecord>,
     val homeItems: List<HomeItem>,
@@ -99,7 +108,23 @@ object BackupSerializer {
                 "staggeredEntrances" to JsonValue.Bool(payload.prefs.staggeredEntrances),
                 "waveAlphabetRail" to JsonValue.Bool(payload.prefs.waveAlphabetRail),
                 "widgetStackEnabled" to JsonValue.Bool(payload.prefs.widgetStackEnabled),
-                "quickScratchpadNote" to JsonValue.Str(payload.prefs.quickScratchpadNote)
+                "quickScratchpadNote" to JsonValue.Str(payload.prefs.quickScratchpadNote),
+                "dockMarginBottomDp" to JsonValue.Num(payload.prefs.dockMarginBottomDp.toDouble()),
+                "dockIconScalePercent" to JsonValue.Num(payload.prefs.dockIconScalePercent.toDouble()),
+                "dockAccentTint" to JsonValue.Bool(payload.prefs.dockAccentTint),
+                "focusProfileMode" to JsonValue.Str(payload.prefs.focusProfileMode.name),
+                "workScheduleStartHour" to JsonValue.Num(payload.prefs.workScheduleStartHour.toDouble()),
+                "workScheduleEndHour" to JsonValue.Num(payload.prefs.workScheduleEndHour.toDouble()),
+                "workWeekdaysOnly" to JsonValue.Bool(payload.prefs.workWeekdaysOnly),
+                "focusSearchPosition" to JsonValue.Str(payload.prefs.focusSearchPosition.name),
+                "showSearchAiHandoff" to JsonValue.Bool(payload.prefs.showSearchAiHandoff),
+                "searchProvider" to JsonValue.Str(payload.prefs.searchProvider.name),
+                "preferredAiTarget" to JsonValue.Str(payload.prefs.preferredAiTarget.name),
+                "clearSearchOnLaunch" to JsonValue.Bool(payload.prefs.clearSearchOnLaunch),
+                "ambientCanvasStyle" to JsonValue.Str(payload.prefs.ambientCanvasStyle.name),
+                "scrollEdgeHaptics" to JsonValue.Bool(payload.prefs.scrollEdgeHaptics),
+                "showFpsRamHud" to JsonValue.Bool(payload.prefs.showFpsRamHud),
+                "monarchAdaptiveCardLock" to JsonValue.Bool(payload.prefs.monarchAdaptiveCardLock)
             )
         )
 
@@ -112,7 +137,9 @@ object BackupSerializer {
                         "isHidden" to JsonValue.Bool(o.isHidden),
                         "isFavorite" to JsonValue.Bool(o.isFavorite),
                         "favoriteRank" to JsonValue.Num(o.favoriteRank.toDouble()),
-                        "launchCount" to JsonValue.Num(o.launchCount.toDouble())
+                        "launchCount" to JsonValue.Num(o.launchCount.toDouble()),
+                        "lastLaunchMs" to JsonValue.Num(o.lastLaunchMs.toDouble()),
+                        "focusProfile" to JsonValue.Str(o.focusProfile.name)
                     )
                 )
             }
@@ -121,17 +148,23 @@ object BackupSerializer {
         val itemsArr = JsonValue.Arr(
             payload.homeItems.map { item ->
                 when (item) {
-                    is HomeItem.AppShortcut -> JsonValue.Obj(
-                        linkedMapOf(
-                            "type" to JsonValue.Str("APP"),
-                            "page" to JsonValue.Num(item.page.toDouble()),
-                            "cellX" to JsonValue.Num(item.cellX.toDouble()),
-                            "cellY" to JsonValue.Num(item.cellY.toDouble()),
-                            "isDock" to JsonValue.Bool(item.isDock),
-                            "key" to JsonValue.Str(item.key.flatten()),
-                            "customTitle" to (item.customTitle?.let { JsonValue.Str(it) } ?: JsonValue.Null)
+                    is HomeItem.AppShortcut -> {
+                        val sx = if (item.isDock) 1 else item.spanX.coerceIn(1, GridCollisionHelper.MAX_BENTO_SPAN_X)
+                        val sy = if (item.isDock) 1 else item.spanY.coerceIn(1, GridCollisionHelper.MAX_BENTO_SPAN_Y)
+                        JsonValue.Obj(
+                            linkedMapOf(
+                                "type" to JsonValue.Str("APP"),
+                                "page" to JsonValue.Num(item.page.toDouble()),
+                                "cellX" to JsonValue.Num(item.cellX.toDouble()),
+                                "cellY" to JsonValue.Num(item.cellY.toDouble()),
+                                "spanX" to JsonValue.Num(sx.toDouble()),
+                                "spanY" to JsonValue.Num(sy.toDouble()),
+                                "isDock" to JsonValue.Bool(item.isDock),
+                                "key" to JsonValue.Str(item.key.flatten()),
+                                "customTitle" to (item.customTitle?.let { JsonValue.Str(it) } ?: JsonValue.Null)
+                            )
                         )
-                    )
+                    }
                     is HomeItem.PinnedShortcut -> JsonValue.Obj(
                         linkedMapOf(
                             "type" to JsonValue.Str("SHORTCUT"),
@@ -144,18 +177,24 @@ object BackupSerializer {
                             "label" to JsonValue.Str(item.label)
                         )
                     )
-                    is HomeItem.Folder -> JsonValue.Obj(
-                        linkedMapOf(
-                            "type" to JsonValue.Str("FOLDER"),
-                            "page" to JsonValue.Num(item.page.toDouble()),
-                            "cellX" to JsonValue.Num(item.cellX.toDouble()),
-                            "cellY" to JsonValue.Num(item.cellY.toDouble()),
-                            "isDock" to JsonValue.Bool(item.isDock),
-                            "title" to JsonValue.Str(item.title),
-                            "members" to JsonValue.Arr(item.members.map { JsonValue.Str(it.flatten()) }),
-                            "isCoverFolder" to JsonValue.Bool(item.isCoverFolder)
+                    is HomeItem.Folder -> {
+                        val sx = if (item.isDock) 1 else item.spanX.coerceIn(1, GridCollisionHelper.MAX_BENTO_SPAN_X)
+                        val sy = if (item.isDock) 1 else item.spanY.coerceIn(1, GridCollisionHelper.MAX_BENTO_SPAN_Y)
+                        JsonValue.Obj(
+                            linkedMapOf(
+                                "type" to JsonValue.Str("FOLDER"),
+                                "page" to JsonValue.Num(item.page.toDouble()),
+                                "cellX" to JsonValue.Num(item.cellX.toDouble()),
+                                "cellY" to JsonValue.Num(item.cellY.toDouble()),
+                                "spanX" to JsonValue.Num(sx.toDouble()),
+                                "spanY" to JsonValue.Num(sy.toDouble()),
+                                "isDock" to JsonValue.Bool(item.isDock),
+                                "title" to JsonValue.Str(item.title),
+                                "members" to JsonValue.Arr(item.members.map { JsonValue.Str(it.flatten()) }),
+                                "isCoverFolder" to JsonValue.Bool(item.isCoverFolder)
+                            )
                         )
-                    )
+                    }
                     is HomeItem.Widget -> JsonValue.Obj(
                         linkedMapOf(
                             "type" to JsonValue.Str("WIDGET"),
@@ -241,11 +280,21 @@ object BackupSerializer {
             } else {
                 existingPrefs.surfaceMaterial
             }
+            val loadedShowFocusSearch = pObj.bool("showFocusSearch") ?: existingPrefs.showFocusSearch
+            val fallbackFocusSearchPos = if (
+                pObj.str("focusSearchPosition") == null &&
+                pObj.bool("showFocusSearch") == false
+            ) {
+                FocusSearchPosition.HIDDEN
+            } else {
+                existingPrefs.focusSearchPosition
+            }
+
             LauncherPrefs(
                 homeMode = enumOr(pObj.str("homeMode"), existingPrefs.homeMode),
                 focusStyle = enumOr(pObj.str("focusStyle"), existingPrefs.focusStyle),
-                gridCols = (pObj.int("gridCols") ?: existingPrefs.gridCols).coerceIn(4, 5),
-                gridRows = (pObj.int("gridRows") ?: existingPrefs.gridRows).coerceIn(5, 6),
+                gridCols = (pObj.int("gridCols") ?: existingPrefs.gridCols).coerceIn(LauncherPrefs.GRID_COLS_RANGE),
+                gridRows = (pObj.int("gridRows") ?: existingPrefs.gridRows).coerceIn(LauncherPrefs.GRID_ROWS_RANGE),
                 surfaceMaterial = enumOr(pObj.str("surfaceMaterial"), fallbackMat),
                 wallpaperMode = wallMode,
                 wallpaperDimPercent = (pObj.int("wallpaperDimPercent") ?: existingPrefs.wallpaperDimPercent).coerceIn(0, 90),
@@ -259,7 +308,7 @@ object BackupSerializer {
                 iconCornerPercent = (pObj.int("iconCornerPercent") ?: existingPrefs.iconCornerPercent).coerceIn(8, 50),
                 showHomeLabels = pObj.bool("showHomeLabels") ?: existingPrefs.showHomeLabels,
                 showDockLabels = pObj.bool("showDockLabels") ?: existingPrefs.showDockLabels,
-                dockSlotCount = (pObj.int("dockSlotCount") ?: existingPrefs.dockSlotCount).coerceIn(4, 6),
+                dockSlotCount = (pObj.int("dockSlotCount") ?: existingPrefs.dockSlotCount).coerceIn(LauncherPrefs.DOCK_SLOTS_RANGE),
                 liquidTouchRipple = pObj.bool("liquidTouchRipple") ?: existingPrefs.liquidTouchRipple,
                 numberedBadges = pObj.bool("numberedBadges") ?: existingPrefs.numberedBadges,
                 perfMode = enumOr(pObj.str("perfMode"), existingPrefs.perfMode),
@@ -285,7 +334,7 @@ object BackupSerializer {
                 showQuickNote = pObj.bool("showQuickNote") ?: existingPrefs.showQuickNote,
                 quickNoteText = pObj.str("quickNoteText") ?: existingPrefs.quickNoteText,
                 showMediaBar = pObj.bool("showMediaBar") ?: existingPrefs.showMediaBar,
-                showFocusSearch = pObj.bool("showFocusSearch") ?: existingPrefs.showFocusSearch,
+                showFocusSearch = loadedShowFocusSearch,
                 showDock = pObj.bool("showDock") ?: existingPrefs.showDock,
                 drawerGridMode = pObj.bool("drawerGridMode") ?: existingPrefs.drawerGridMode,
                 autoKeyboardInDrawer = pObj.bool("autoKeyboardInDrawer") ?: existingPrefs.autoKeyboardInDrawer,
@@ -302,7 +351,27 @@ object BackupSerializer {
                 widgetStackEnabled = pObj.bool("widgetStackEnabled") ?: existingPrefs.widgetStackEnabled,
                 quickScratchpadNote = pObj.str("quickScratchpadNote")
                     ?: pObj.str("quickNoteText")
-                    ?: existingPrefs.quickScratchpadNote
+                    ?: existingPrefs.quickScratchpadNote,
+                dockMarginBottomDp = (pObj.int("dockMarginBottomDp") ?: existingPrefs.dockMarginBottomDp)
+                    .coerceIn(LauncherPrefs.DOCK_MARGIN_BOTTOM_DP_RANGE),
+                dockIconScalePercent = (pObj.int("dockIconScalePercent") ?: existingPrefs.dockIconScalePercent)
+                    .coerceIn(LauncherPrefs.DOCK_ICON_SCALE_RANGE),
+                dockAccentTint = pObj.bool("dockAccentTint") ?: existingPrefs.dockAccentTint,
+                focusProfileMode = enumOr(pObj.str("focusProfileMode"), existingPrefs.focusProfileMode),
+                workScheduleStartHour = (pObj.int("workScheduleStartHour") ?: existingPrefs.workScheduleStartHour)
+                    .coerceIn(LauncherPrefs.WORK_HOUR_RANGE),
+                workScheduleEndHour = (pObj.int("workScheduleEndHour") ?: existingPrefs.workScheduleEndHour)
+                    .coerceIn(LauncherPrefs.WORK_HOUR_RANGE),
+                workWeekdaysOnly = pObj.bool("workWeekdaysOnly") ?: existingPrefs.workWeekdaysOnly,
+                focusSearchPosition = enumOr(pObj.str("focusSearchPosition"), fallbackFocusSearchPos),
+                showSearchAiHandoff = pObj.bool("showSearchAiHandoff") ?: existingPrefs.showSearchAiHandoff,
+                searchProvider = enumOr(pObj.str("searchProvider"), existingPrefs.searchProvider),
+                preferredAiTarget = enumOr(pObj.str("preferredAiTarget"), existingPrefs.preferredAiTarget),
+                clearSearchOnLaunch = pObj.bool("clearSearchOnLaunch") ?: existingPrefs.clearSearchOnLaunch,
+                ambientCanvasStyle = enumOr(pObj.str("ambientCanvasStyle"), existingPrefs.ambientCanvasStyle),
+                scrollEdgeHaptics = pObj.bool("scrollEdgeHaptics") ?: existingPrefs.scrollEdgeHaptics,
+                showFpsRamHud = pObj.bool("showFpsRamHud") ?: existingPrefs.showFpsRamHud,
+                monarchAdaptiveCardLock = pObj.bool("monarchAdaptiveCardLock") ?: existingPrefs.monarchAdaptiveCardLock
             )
         } else {
             existingPrefs
@@ -317,7 +386,9 @@ object BackupSerializer {
                 isHidden = obj.bool("isHidden") ?: false,
                 isFavorite = obj.bool("isFavorite") ?: false,
                 favoriteRank = obj.int("favoriteRank") ?: 0,
-                launchCount = obj.int("launchCount") ?: 0
+                launchCount = obj.int("launchCount") ?: 0,
+                lastLaunchMs = obj.long("lastLaunchMs") ?: 0L,
+                focusProfile = enumOr(obj.str("focusProfile"), AppFocusBucket.ANY)
             )
         }.orEmpty()
 
@@ -327,14 +398,19 @@ object BackupSerializer {
             when (obj.str("type")) {
                 "APP" -> {
                     val key = obj.str("key")?.let { ComponentKey.parse(it) } ?: return@mapNotNull null
+                    val isDock = obj.bool("isDock") ?: false
+                    val sx = if (isDock) 1 else (obj.int("spanX") ?: 1).coerceIn(1, GridCollisionHelper.MAX_BENTO_SPAN_X)
+                    val sy = if (isDock) 1 else (obj.int("spanY") ?: 1).coerceIn(1, GridCollisionHelper.MAX_BENTO_SPAN_Y)
                     HomeItem.AppShortcut(
                         id = nextTempId++,
                         page = obj.int("page") ?: 1,
                         cellX = obj.int("cellX") ?: 0,
                         cellY = obj.int("cellY") ?: 0,
-                        isDock = obj.bool("isDock") ?: false,
+                        isDock = isDock,
                         key = key,
-                        customTitle = obj.str("customTitle")
+                        customTitle = obj.str("customTitle"),
+                        spanX = sx,
+                        spanY = sy
                     )
                 }
                 "SHORTCUT" -> {
@@ -355,15 +431,20 @@ object BackupSerializer {
                     val members = obj.arr("members")?.items?.mapNotNull {
                         (it as? JsonValue.Str)?.value?.let { raw -> ComponentKey.parse(raw) }
                     }.orEmpty()
+                    val isDock = obj.bool("isDock") ?: false
+                    val sx = if (isDock) 1 else (obj.int("spanX") ?: 1).coerceIn(1, GridCollisionHelper.MAX_BENTO_SPAN_X)
+                    val sy = if (isDock) 1 else (obj.int("spanY") ?: 1).coerceIn(1, GridCollisionHelper.MAX_BENTO_SPAN_Y)
                     HomeItem.Folder(
                         id = nextTempId++,
                         page = obj.int("page") ?: 1,
                         cellX = obj.int("cellX") ?: 0,
                         cellY = obj.int("cellY") ?: 0,
-                        isDock = obj.bool("isDock") ?: false,
+                        isDock = isDock,
                         title = obj.str("title")?.takeIf { it.isNotBlank() } ?: "Папка",
                         members = members,
-                        isCoverFolder = obj.bool("isCoverFolder") ?: false
+                        isCoverFolder = obj.bool("isCoverFolder") ?: false,
+                        spanX = sx,
+                        spanY = sy
                     )
                 }
                 "WIDGET" -> {
@@ -373,8 +454,8 @@ object BackupSerializer {
                         page = obj.int("page") ?: 1,
                         cellX = obj.int("cellX") ?: 0,
                         cellY = obj.int("cellY") ?: 0,
-                        spanX = (obj.int("spanX") ?: 2).coerceIn(1, 5),
-                        spanY = (obj.int("spanY") ?: 2).coerceIn(1, 6),
+                        spanX = (obj.int("spanX") ?: 2).coerceIn(1, LauncherPrefs.GRID_COLS_RANGE.last),
+                        spanY = (obj.int("spanY") ?: 2).coerceIn(1, LauncherPrefs.GRID_ROWS_RANGE.last),
                         appWidgetId = HomeItem.Widget.UNBOUND_WIDGET_ID,
                         provider = provider,
                         isFocusSlot = obj.bool("isFocusSlot") ?: false
@@ -387,8 +468,8 @@ object BackupSerializer {
                         page = obj.int("page") ?: 1,
                         cellX = obj.int("cellX") ?: 0,
                         cellY = obj.int("cellY") ?: 0,
-                        spanX = (obj.int("spanX") ?: 4).coerceIn(1, 5),
-                        spanY = (obj.int("spanY") ?: 1).coerceIn(1, 6),
+                        spanX = (obj.int("spanX") ?: 4).coerceIn(1, LauncherPrefs.GRID_COLS_RANGE.last),
+                        spanY = (obj.int("spanY") ?: 1).coerceIn(1, LauncherPrefs.GRID_ROWS_RANGE.last),
                         extensionId = extId
                     )
                 }

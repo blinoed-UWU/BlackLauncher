@@ -16,6 +16,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextClock
@@ -29,6 +30,8 @@ import com.blacklauncher.app.autotune.TuningConfig
 import com.blacklauncher.app.icons.IconCache
 import com.blacklauncher.app.model.AppEntry
 import com.blacklauncher.app.model.ClockStyle
+import com.blacklauncher.app.model.FocusProfileMode
+import com.blacklauncher.app.model.FocusSearchPosition
 import com.blacklauncher.app.model.FocusStyle
 import com.blacklauncher.app.model.HomeItem
 import com.blacklauncher.app.model.LauncherPrefs
@@ -36,6 +39,7 @@ import com.blacklauncher.app.neural.ExtensionKind
 import com.blacklauncher.app.neural.NeuralExtension
 import com.blacklauncher.app.services.BlackNotificationListener
 import com.blacklauncher.app.services.MediaSnapshot
+import com.blacklauncher.app.util.FocusScheduleResolver
 import com.blacklauncher.app.widgets.AppWidgetController
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -53,6 +57,7 @@ class FocusPageView(
     var onOpenSearch: (() -> Unit)? = null
     var onOpenSettings: (() -> Unit)? = null
     var onOpenFavoritesSetup: (() -> Unit)? = null
+    var onSelectFocusProfileMode: ((FocusProfileMode) -> Unit)? = null
     var onOpenQuickNote: (() -> Unit)? = null
     var onOpenNeuralStudio: (() -> Unit)? = null
     var onPickWidget: (() -> Unit)? = null
@@ -98,11 +103,18 @@ class FocusPageView(
     private val mediaBar: MediaBarView
     private val neuralContainer: LinearLayout
     private val widgetContainer: FrameLayout
+    private val favoritesHeaderRow: LinearLayout
     private val favoritesHeader: TextView
+    private val focusProfileChipRow: LinearLayout
+    private val focusProfileChips = LinkedHashMap<FocusProfileMode, TextView>()
     private val favoritesContainer: LinearLayout
     private val quickNotePill: LinearLayout
     private val quickNoteText: TextView
     private val searchPill: LinearLayout
+
+    private var lastRawFavorites: List<AppEntry> = emptyList()
+    private var lastAppTags: Map<String, Set<String>> = emptyMap()
+    private var lastResolvedFocusMode: FocusProfileMode? = null
 
     private var activeDateViews: List<TextView> = emptyList()
     private var activeDayView: TextView? = null
@@ -135,7 +147,10 @@ class FocusPageView(
                         updateDateAndBattery()
                     }
                 }
-                Intent.ACTION_TIME_TICK, Intent.ACTION_DATE_CHANGED -> updateDateAndBattery()
+                Intent.ACTION_TIME_TICK, Intent.ACTION_DATE_CHANGED -> {
+                    updateDateAndBattery()
+                    refreshScheduledFocusIfBoundaryCrossed()
+                }
             }
         }
     }
@@ -228,15 +243,70 @@ class FocusPageView(
         }
         leftColumn.addView(widgetContainer)
 
-        // Focus Favorites Header + Container
+        // Focus Favorites Header + 1-Tap Focus Schedule Profile Switcher (Авто · Работа · Вечер · Все · Мин)
+        favoritesHeaderRow = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = UiKit.dp(context, 8f)
+            }
+        }
         favoritesHeader = TextView(context).apply {
             text = "ИЗБРАННОЕ"
-            textSize = 11f
-            letterSpacing = 0.14f
+            textSize = 10.5f
+            letterSpacing = 0.12f
             setTextColor(UiKit.COLOR_TEXT_MUTED)
-            setPadding(UiKit.dp(context, 4f), 0, 0, UiKit.dp(context, 8f))
+            setPadding(UiKit.dp(context, 4f), 0, UiKit.dp(context, 8f), 0)
         }
-        rightColumn.addView(favoritesHeader)
+        val profileScroll = object : HorizontalScrollView(context) {
+            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+                if (canScrollHorizontally(-1) || canScrollHorizontally(1)) {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                return super.onInterceptTouchEvent(ev)
+            }
+        }.apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+        }
+        focusProfileChipRow = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val chipOrder = listOf(
+            FocusProfileMode.AUTO_SCHEDULE,
+            FocusProfileMode.WORK,
+            FocusProfileMode.EVENING,
+            FocusProfileMode.ALL,
+            FocusProfileMode.MINIMAL
+        )
+        chipOrder.forEachIndexed { idx, mode ->
+            val chip = TextView(context).apply {
+                text = mode.shortRu
+                textSize = 10.5f
+                gravity = Gravity.CENTER
+                maxLines = 1
+                val ph = UiKit.dp(context, 8f)
+                val pv = UiKit.dp(context, 4f)
+                setPadding(ph, pv, ph, pv)
+                layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                    if (idx > 0) marginStart = UiKit.dp(context, 4f)
+                }
+                setOnClickListener {
+                    if (lastPrefs.hapticFeedback) {
+                        performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                    onSelectFocusProfileMode?.invoke(mode)
+                }
+            }
+            focusProfileChips[mode] = chip
+            focusProfileChipRow.addView(chip)
+        }
+        profileScroll.addView(focusProfileChipRow)
+        favoritesHeaderRow.addView(favoritesHeader)
+        favoritesHeaderRow.addView(profileScroll)
+        rightColumn.addView(favoritesHeaderRow)
 
         favoritesContainer = LinearLayout(context).apply {
             orientation = VERTICAL
@@ -352,12 +422,22 @@ class FocusPageView(
         mediaSnapshot: MediaSnapshot?,
         neuralExtensions: List<NeuralExtension> = emptyList(),
         neuralHost: NeuralWidgetCardView.ActionHost? = null,
-        tuning: TuningConfig = PerformanceAutoTuner.configFor(PerfProfile.BALANCED)
+        tuning: TuningConfig = PerformanceAutoTuner.configFor(PerfProfile.BALANCED),
+        appTags: Map<String, Set<String>> = emptyMap()
     ) {
         lastPrefs = prefs
         lastTuning = tuning
+        lastRawFavorites = favorites
+        lastAppTags = appTags
         val accent = prefs.resolvedAccentColor
         lastAccentColor = accent
+
+        val padH = UiKit.dp(context, 18f)
+        val padTop = UiKit.dp(context, if (prefs.showFpsRamHud) 38f else 10f)
+        val padBottom = UiKit.dp(context, 6f)
+        if (paddingTop != padTop) {
+            setPadding(padH, padTop, padH, padBottom)
+        }
 
         headerBox.visibility = if (prefs.showClockHeader) View.VISIBLE else View.GONE
         if (prefs.showClockHeader) {
@@ -416,14 +496,85 @@ class FocusPageView(
             bindFocusWidget(focusWidget)
         }
 
-        searchPill.visibility = if (prefs.showFocusSearch) View.VISIBLE else View.GONE
-        if (prefs.showFocusSearch) {
-            searchPill.background = GlassStyleHelper.surfaceBackground(
-                context, prefs, radiusDp = 23f, accentStroke = false, ripple = true
-            )
+        applyFocusSearchPosition(prefs)
+        bindFocusProfileChipsAndFavorites(prefs, favorites, appTags)
+    }
+
+    private fun applyFocusSearchPosition(prefs: LauncherPrefs) {
+        val showQsb = prefs.showFocusSearch && prefs.focusSearchPosition != FocusSearchPosition.HIDDEN
+        if (!showQsb) {
+            searchPill.visibility = View.GONE
+            return
+        }
+        searchPill.visibility = View.VISIBLE
+        searchPill.background = GlassStyleHelper.surfaceBackground(
+            context, prefs, radiusDp = 23f, accentStroke = false, ripple = true
+        )
+
+        val curParent = searchPill.parent as? android.view.ViewGroup
+        if (prefs.focusSearchPosition == FocusSearchPosition.TOP) {
+            if (curParent !== leftColumn) {
+                curParent?.removeView(searchPill)
+                val targetIndex = (leftColumn.indexOfChild(headerBox) + 1).coerceIn(0, leftColumn.childCount)
+                searchPill.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, UiKit.dp(context, 46f)).apply {
+                    topMargin = 0
+                    bottomMargin = UiKit.dp(context, 10f)
+                }
+                leftColumn.addView(searchPill, targetIndex)
+            }
+        } else {
+            if (curParent !== this) {
+                curParent?.removeView(searchPill)
+                searchPill.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, UiKit.dp(context, 46f)).apply {
+                    topMargin = UiKit.dp(context, 2f)
+                    bottomMargin = UiKit.dp(context, 4f)
+                }
+                addView(searchPill)
+            }
+        }
+    }
+
+    private fun refreshScheduledFocusIfBoundaryCrossed() {
+        if (lastPrefs.focusProfileMode != FocusProfileMode.AUTO_SCHEDULE) return
+        val effective = FocusScheduleResolver.resolveEffectiveMode(lastPrefs)
+        if (effective != lastResolvedFocusMode) {
+            bindFocusProfileChipsAndFavorites(lastPrefs, lastRawFavorites, lastAppTags)
+        }
+    }
+
+    private fun bindFocusProfileChipsAndFavorites(
+        prefs: LauncherPrefs,
+        rawFavorites: List<AppEntry>,
+        appTags: Map<String, Set<String>>
+    ) {
+        val accent = prefs.resolvedAccentColor
+        val effectiveMode = FocusScheduleResolver.resolveEffectiveMode(prefs)
+        lastResolvedFocusMode = effectiveMode
+
+        for ((mode, chip) in focusProfileChips) {
+            val active = prefs.focusProfileMode == mode
+            chip.text = if (mode == FocusProfileMode.AUTO_SCHEDULE && active) {
+                FocusScheduleResolver.formatActiveChipLabelRu(prefs, effectiveMode)
+            } else {
+                mode.shortRu
+            }
+            chip.typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            chip.setTextColor(if (active) UiKit.COLOR_OLED_BLACK else UiKit.COLOR_TEXT_SECONDARY)
+            chip.background = if (active) {
+                UiKit.roundedBg(accent, UiKit.dp(context, 11f).toFloat(), accent, 1)
+            } else {
+                GlassStyleHelper.surfaceBackground(context, prefs, radiusDp = 11f, accentStroke = false, ripple = true)
+            }
         }
 
-        bindFavorites(prefs, favorites)
+        val filtered = FocusScheduleResolver.filterFavoritesForFocus(
+            favorites = rawFavorites,
+            prefs = prefs,
+            tagsByKey = appTags,
+            effectiveMode = effectiveMode,
+            maxCount = 8
+        )
+        bindFavorites(prefs, filtered)
     }
 
     private fun isSpringActive(): Boolean =

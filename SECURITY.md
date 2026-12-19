@@ -7,6 +7,7 @@
 Black Launcher спроектирован так, чтобы технически не мог отправлять телеметрию, аналитику, список установленных приложений или заметки в сеть:
 
 - **`android.permission.INTERNET` отсутствует** в `AndroidManifest.xml` и во всех зависимостях сборки. ОС Android на уровне ядра блокирует открытие сетевых сокетов процессом `com.blacklauncher.app`.
+- **Zero-Internet AI & Web Search Handoff (`SearchHandoffHelper`, v6.0.0+)**: передача запросов во внешние ИИ-ассистенты (ChatGPT, Claude, Gemini, DeepSeek, Perplexity) и поисковые системы (DuckDuckGo, Google, Brave, Yandex) выполняется исключительно по явному нажатию пользователя через системные Android-интенты `Intent.ACTION_SEND` (`text/plain`) или `Intent.ACTION_VIEW` (`https://` в системном браузере). Сам лаунчер не содержит HTTP-клиентов, `WebView` или фоновых сетевых вызовов.
 - **`android.permission.CAMERA` отсутствует**: встроенный фонарик в Панели управления и Stealth-капсуле работает напрямую через `CameraManager.setTorchMode(...)` без доступа к камере.
 - **Адаптивный акцент из обоев (v5.0.0+)** использует системный API `WallpaperManager.getWallpaperColors(WallpaperManager.FLAG_SYSTEM)` (Android 8.1+ / API 27+) и не запрашивает `READ_EXTERNAL_STORAGE` или `MANAGE_EXTERNAL_STORAGE`.
 - **Песочница ИИ-модулей (`BlackExtensionPack v1`)**: внешние и локальные модули представляют собой строго декларативный JSON (`ExtensionValidator`), без `eval`, динамической подгрузки кода (`DexClassLoader`) и с жёстким белым списком URI-схем (`https://`, `http://`, `tel:`, `sms:`, `mailto:`).
@@ -25,13 +26,13 @@ Black Launcher спроектирован так, чтобы техническ�
 Сравните локальную сумму с опубликованной на странице соответствующего релиза в [GitHub Releases](https://github.com/blinoed-UWU/BlackLauncher/releases):
 
 ```bash
-sha256sum BlackLauncher-v5.0.0-release.apk
+sha256sum BlackLauncher-v6.0.0-release.apk
 ```
 
 На macOS:
 
 ```bash
-shasum -a 256 BlackLauncher-v5.0.0-release.apk
+shasum -a 256 BlackLauncher-v6.0.0-release.apk
 ```
 
 ### Проверка отсутствия `INTERNET` и `CAMERA` через `aapt2`
@@ -39,7 +40,7 @@ shasum -a 256 BlackLauncher-v5.0.0-release.apk
 Требуется Android SDK Build-Tools (`aapt2`):
 
 ```bash
-aapt2 dump permissions BlackLauncher-v5.0.0-release.apk
+aapt2 dump permissions BlackLauncher-v6.0.0-release.apk
 ```
 
 В выводе **не должно быть** строк `android.permission.INTERNET` и `android.permission.CAMERA`.
@@ -47,7 +48,7 @@ aapt2 dump permissions BlackLauncher-v5.0.0-release.apk
 ### Проверка цифровой подписи APK через `apksigner`
 
 ```bash
-apksigner verify --verbose --print-certs BlackLauncher-v5.0.0-release.apk
+apksigner verify --verbose --print-certs BlackLauncher-v6.0.0-release.apk
 ```
 
 Команда должна завершиться с кодом `0` и подтвердить валидность схемы подписи (APK Signature Scheme v2/v3).
@@ -58,9 +59,9 @@ apksigner verify --verbose --print-certs BlackLauncher-v5.0.0-release.apk
 
 | Версия | Статус поддержки безопасности |
 |---|---|
-| `5.0.x` (Apex Flagship) | Активно поддерживается |
-| `4.0.x` (Neural & Atelier) | Обновитесь до `5.0.x` |
-| `< 4.0.0` | Не поддерживается |
+| `6.0.x` (Void Synthesis) | Активно поддерживается |
+| `5.0.x` (Apex Flagship) | Обновитесь до `6.0.x` (бесшовная миграция SQLite v4 → v5) |
+| `< 5.0.0` | Не поддерживается |
 
 ---
 

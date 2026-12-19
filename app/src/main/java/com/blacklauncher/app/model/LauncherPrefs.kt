@@ -2,6 +2,8 @@ package com.blacklauncher.app.model
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.blacklauncher.app.util.AiAssistantTarget
+import com.blacklauncher.app.util.SearchProvider
 
 enum class HomeMode { HYBRID, FOCUS_ONLY, CLASSIC_ONLY }
 enum class FocusStyle { LIST, GRID }
@@ -53,6 +55,40 @@ enum class AccentTheme(val titleRu: String, val colorInt: Int) {
     AMBER("Янтарный монолит", 0xFFF59E0B.toInt()),
     CRIMSON("Рубиновый стелс", 0xFFF43F5E.toInt()),
     VIOLET("Фиолетовое затмение", 0xFFA78BFA.toInt())
+}
+
+enum class FocusProfileMode(val titleRu: String, val shortRu: String) {
+    AUTO_SCHEDULE("Авто по расписанию", "Авто"),
+    ALL("Все избранные", "Все"),
+    WORK("Работа и учёба", "Работа"),
+    EVENING("Вечер и отдых", "Вечер"),
+    MINIMAL("Минимум (топ-4)", "Мин")
+}
+
+enum class AppFocusBucket(val titleRu: String) {
+    ANY("Всегда"),
+    WORK("Работа / Учёба"),
+    EVENING("Вечер / Отдых");
+
+    companion object {
+        fun fromRaw(raw: String?): AppFocusBucket {
+            if (raw.isNullOrEmpty()) return ANY
+            return runCatching { valueOf(raw) }.getOrDefault(ANY)
+        }
+    }
+}
+
+enum class FocusSearchPosition(val titleRu: String) {
+    BOTTOM("Снизу (под палец)"),
+    TOP("Сверху (под часами)"),
+    HIDDEN("Скрыта")
+}
+
+enum class AmbientCanvasStyle(val titleRu: String) {
+    NONE("Чистый OLED (#000000)"),
+    STARDUST_PARALLAX("Звёздная пыль (параллакс)"),
+    DOT_MATRIX("Швейцарская сетка точек"),
+    MONARCH_CONTOURS("Контуры Monarch")
 }
 
 data class LauncherPrefs(
@@ -114,7 +150,23 @@ data class LauncherPrefs(
     val staggeredEntrances: Boolean = true,
     val waveAlphabetRail: Boolean = true,
     val widgetStackEnabled: Boolean = true,
-    val quickScratchpadNote: String = ""
+    val quickScratchpadNote: String = "",
+    val dockMarginBottomDp: Int = 10,
+    val dockIconScalePercent: Int = 100,
+    val dockAccentTint: Boolean = true,
+    val focusProfileMode: FocusProfileMode = FocusProfileMode.ALL,
+    val workScheduleStartHour: Int = 9,
+    val workScheduleEndHour: Int = 18,
+    val workWeekdaysOnly: Boolean = true,
+    val focusSearchPosition: FocusSearchPosition = FocusSearchPosition.BOTTOM,
+    val showSearchAiHandoff: Boolean = true,
+    val searchProvider: SearchProvider = SearchProvider.DUCKDUCKGO,
+    val preferredAiTarget: AiAssistantTarget = AiAssistantTarget.AUTO_INSTALLED,
+    val clearSearchOnLaunch: Boolean = true,
+    val ambientCanvasStyle: AmbientCanvasStyle = AmbientCanvasStyle.NONE,
+    val scrollEdgeHaptics: Boolean = true,
+    val showFpsRamHud: Boolean = false,
+    val monarchAdaptiveCardLock: Boolean = true
 ) {
     val hasVaultPin: Boolean
         get() = !vaultPinSalt.isNullOrEmpty() && !vaultPinHash.isNullOrEmpty()
@@ -132,7 +184,35 @@ data class LauncherPrefs(
     val resolvedAccentColor: Int
         get() = parseHexColorOrNull(customAccentHex) ?: accentTheme.colorInt
 
+    fun withClampedBounds(): LauncherPrefs = copy(
+        gridCols = gridCols.coerceIn(GRID_COLS_RANGE),
+        gridRows = gridRows.coerceIn(GRID_ROWS_RANGE),
+        dockSlotCount = dockSlotCount.coerceIn(DOCK_SLOTS_RANGE),
+        dockMarginBottomDp = dockMarginBottomDp.coerceIn(DOCK_MARGIN_BOTTOM_DP_RANGE),
+        dockIconScalePercent = dockIconScalePercent.coerceIn(DOCK_ICON_SCALE_RANGE),
+        workScheduleStartHour = workScheduleStartHour.coerceIn(WORK_HOUR_RANGE),
+        workScheduleEndHour = workScheduleEndHour.coerceIn(WORK_HOUR_RANGE),
+        wallpaperDimPercent = wallpaperDimPercent.coerceIn(0, 90),
+        glassBlurRadius = glassBlurRadius.coerceIn(0, 40),
+        clockScalePercent = clockScalePercent.coerceIn(75, 135),
+        iconScalePercent = iconScalePercent.coerceIn(75, 130),
+        iconCornerPercent = iconCornerPercent.coerceIn(8, 50),
+        fontScalePercent = fontScalePercent.coerceIn(80, 125),
+        gridPaddingDp = gridPaddingDp.coerceIn(4, 28),
+        dockRadiusDp = dockRadiusDp.coerceIn(10, 38),
+        dockOpacityPercent = dockOpacityPercent.coerceIn(35, 100),
+        cardStrokeAlphaPercent = cardStrokeAlphaPercent.coerceIn(0, 100),
+        extraDesktopPages = extraDesktopPages.coerceIn(0, 6)
+    )
+
     companion object {
+        val GRID_COLS_RANGE = 3..5
+        val GRID_ROWS_RANGE = 5..7
+        val DOCK_SLOTS_RANGE = 4..7
+        val DOCK_MARGIN_BOTTOM_DP_RANGE = 2..28
+        val DOCK_ICON_SCALE_RANGE = 80..120
+        val WORK_HOUR_RANGE = 0..23
+
         private val HEX6_REGEX = Regex("^#?([0-9A-Fa-f]{6})$")
 
         fun normalizeHexOrNull(raw: String?): String? {
@@ -168,12 +248,18 @@ class PrefsStore(context: Context) {
         } else {
             loadedQuickNote
         }
+        val loadedShowFocusSearch = sp.getBoolean(KEY_SHOW_FOCUS_SEARCH, true)
+        val fallbackSearchPos = if (!loadedShowFocusSearch && !sp.contains(KEY_FOCUS_SEARCH_POSITION)) {
+            FocusSearchPosition.HIDDEN
+        } else {
+            FocusSearchPosition.BOTTOM
+        }
 
         return LauncherPrefs(
             homeMode = enumOrDefault(sp.getString(KEY_HOME_MODE, null), HomeMode.HYBRID),
             focusStyle = enumOrDefault(sp.getString(KEY_FOCUS_STYLE, null), FocusStyle.LIST),
-            gridCols = sp.getInt(KEY_GRID_COLS, 4).coerceIn(4, 5),
-            gridRows = sp.getInt(KEY_GRID_ROWS, 5).coerceIn(5, 6),
+            gridCols = sp.getInt(KEY_GRID_COLS, 4).coerceIn(LauncherPrefs.GRID_COLS_RANGE),
+            gridRows = sp.getInt(KEY_GRID_ROWS, 5).coerceIn(LauncherPrefs.GRID_ROWS_RANGE),
             surfaceMaterial = enumOrDefault(sp.getString(KEY_SURFACE_MATERIAL, null), defaultMat),
             wallpaperMode = loadedWallMode,
             wallpaperDimPercent = sp.getInt(KEY_WALLPAPER_DIM, 42).coerceIn(0, 90),
@@ -187,7 +273,7 @@ class PrefsStore(context: Context) {
             iconCornerPercent = sp.getInt(KEY_ICON_CORNER, 26).coerceIn(8, 50),
             showHomeLabels = sp.getBoolean(KEY_SHOW_HOME_LABELS, true),
             showDockLabels = sp.getBoolean(KEY_SHOW_DOCK_LABELS, false),
-            dockSlotCount = sp.getInt(KEY_DOCK_SLOTS, 5).coerceIn(4, 6),
+            dockSlotCount = sp.getInt(KEY_DOCK_SLOTS, 5).coerceIn(LauncherPrefs.DOCK_SLOTS_RANGE),
             liquidTouchRipple = sp.getBoolean(KEY_LIQUID_RIPPLE, true),
             numberedBadges = sp.getBoolean(KEY_NUMBERED_BADGES, true),
             perfMode = enumOrDefault(sp.getString(KEY_PERF_MODE, null), PerfMode.AUTO),
@@ -213,7 +299,7 @@ class PrefsStore(context: Context) {
             showQuickNote = sp.getBoolean(KEY_SHOW_QUICK_NOTE, true),
             quickNoteText = loadedQuickNote,
             showMediaBar = sp.getBoolean(KEY_SHOW_MEDIA_BAR, true),
-            showFocusSearch = sp.getBoolean(KEY_SHOW_FOCUS_SEARCH, true),
+            showFocusSearch = loadedShowFocusSearch,
             showDock = sp.getBoolean(KEY_SHOW_DOCK, true),
             drawerGridMode = sp.getBoolean(KEY_DRAWER_GRID, true),
             autoKeyboardInDrawer = sp.getBoolean(KEY_AUTO_KB, false),
@@ -228,7 +314,23 @@ class PrefsStore(context: Context) {
             staggeredEntrances = sp.getBoolean(KEY_STAGGERED_ENTRANCES, true),
             waveAlphabetRail = sp.getBoolean(KEY_WAVE_ALPHABET_RAIL, true),
             widgetStackEnabled = sp.getBoolean(KEY_WIDGET_STACK_ENABLED, true),
-            quickScratchpadNote = loadedScratchpad
+            quickScratchpadNote = loadedScratchpad,
+            dockMarginBottomDp = sp.getInt(KEY_DOCK_MARGIN_BOTTOM_DP, 10).coerceIn(LauncherPrefs.DOCK_MARGIN_BOTTOM_DP_RANGE),
+            dockIconScalePercent = sp.getInt(KEY_DOCK_ICON_SCALE, 100).coerceIn(LauncherPrefs.DOCK_ICON_SCALE_RANGE),
+            dockAccentTint = sp.getBoolean(KEY_DOCK_ACCENT_TINT, true),
+            focusProfileMode = enumOrDefault(sp.getString(KEY_FOCUS_PROFILE_MODE, null), FocusProfileMode.ALL),
+            workScheduleStartHour = sp.getInt(KEY_WORK_SCHEDULE_START_HOUR, 9).coerceIn(LauncherPrefs.WORK_HOUR_RANGE),
+            workScheduleEndHour = sp.getInt(KEY_WORK_SCHEDULE_END_HOUR, 18).coerceIn(LauncherPrefs.WORK_HOUR_RANGE),
+            workWeekdaysOnly = sp.getBoolean(KEY_WORK_WEEKDAYS_ONLY, true),
+            focusSearchPosition = enumOrDefault(sp.getString(KEY_FOCUS_SEARCH_POSITION, null), fallbackSearchPos),
+            showSearchAiHandoff = sp.getBoolean(KEY_SHOW_SEARCH_AI_HANDOFF, true),
+            searchProvider = enumOrDefault(sp.getString(KEY_SEARCH_PROVIDER, null), SearchProvider.DUCKDUCKGO),
+            preferredAiTarget = enumOrDefault(sp.getString(KEY_PREFERRED_AI_TARGET, null), AiAssistantTarget.AUTO_INSTALLED),
+            clearSearchOnLaunch = sp.getBoolean(KEY_CLEAR_SEARCH_ON_LAUNCH, true),
+            ambientCanvasStyle = enumOrDefault(sp.getString(KEY_AMBIENT_CANVAS_STYLE, null), AmbientCanvasStyle.NONE),
+            scrollEdgeHaptics = sp.getBoolean(KEY_SCROLL_EDGE_HAPTICS, true),
+            showFpsRamHud = sp.getBoolean(KEY_SHOW_FPS_RAM_HUD, false),
+            monarchAdaptiveCardLock = sp.getBoolean(KEY_MONARCH_ADAPTIVE_CARD_LOCK, true)
         )
     }
 
@@ -242,8 +344,8 @@ class PrefsStore(context: Context) {
         sp.edit()
             .putString(KEY_HOME_MODE, prefs.homeMode.name)
             .putString(KEY_FOCUS_STYLE, prefs.focusStyle.name)
-            .putInt(KEY_GRID_COLS, prefs.gridCols.coerceIn(4, 5))
-            .putInt(KEY_GRID_ROWS, prefs.gridRows.coerceIn(5, 6))
+            .putInt(KEY_GRID_COLS, prefs.gridCols.coerceIn(LauncherPrefs.GRID_COLS_RANGE))
+            .putInt(KEY_GRID_ROWS, prefs.gridRows.coerceIn(LauncherPrefs.GRID_ROWS_RANGE))
             .putString(KEY_SURFACE_MATERIAL, prefs.surfaceMaterial.name)
             .putString(KEY_WALLPAPER_MODE, syncedWall.name)
             .putInt(KEY_WALLPAPER_DIM, prefs.wallpaperDimPercent.coerceIn(0, 90))
@@ -257,7 +359,7 @@ class PrefsStore(context: Context) {
             .putInt(KEY_ICON_CORNER, prefs.iconCornerPercent.coerceIn(8, 50))
             .putBoolean(KEY_SHOW_HOME_LABELS, prefs.showHomeLabels)
             .putBoolean(KEY_SHOW_DOCK_LABELS, prefs.showDockLabels)
-            .putInt(KEY_DOCK_SLOTS, prefs.dockSlotCount.coerceIn(4, 6))
+            .putInt(KEY_DOCK_SLOTS, prefs.dockSlotCount.coerceIn(LauncherPrefs.DOCK_SLOTS_RANGE))
             .putBoolean(KEY_LIQUID_RIPPLE, prefs.liquidTouchRipple)
             .putBoolean(KEY_NUMBERED_BADGES, prefs.numberedBadges)
             .putString(KEY_PERF_MODE, prefs.perfMode.name)
@@ -299,13 +401,29 @@ class PrefsStore(context: Context) {
             .putBoolean(KEY_WAVE_ALPHABET_RAIL, prefs.waveAlphabetRail)
             .putBoolean(KEY_WIDGET_STACK_ENABLED, prefs.widgetStackEnabled)
             .putString(KEY_QUICK_SCRATCHPAD_NOTE, prefs.quickScratchpadNote)
+            .putInt(KEY_DOCK_MARGIN_BOTTOM_DP, prefs.dockMarginBottomDp.coerceIn(LauncherPrefs.DOCK_MARGIN_BOTTOM_DP_RANGE))
+            .putInt(KEY_DOCK_ICON_SCALE, prefs.dockIconScalePercent.coerceIn(LauncherPrefs.DOCK_ICON_SCALE_RANGE))
+            .putBoolean(KEY_DOCK_ACCENT_TINT, prefs.dockAccentTint)
+            .putString(KEY_FOCUS_PROFILE_MODE, prefs.focusProfileMode.name)
+            .putInt(KEY_WORK_SCHEDULE_START_HOUR, prefs.workScheduleStartHour.coerceIn(LauncherPrefs.WORK_HOUR_RANGE))
+            .putInt(KEY_WORK_SCHEDULE_END_HOUR, prefs.workScheduleEndHour.coerceIn(LauncherPrefs.WORK_HOUR_RANGE))
+            .putBoolean(KEY_WORK_WEEKDAYS_ONLY, prefs.workWeekdaysOnly)
+            .putString(KEY_FOCUS_SEARCH_POSITION, prefs.focusSearchPosition.name)
+            .putBoolean(KEY_SHOW_SEARCH_AI_HANDOFF, prefs.showSearchAiHandoff)
+            .putString(KEY_SEARCH_PROVIDER, prefs.searchProvider.name)
+            .putString(KEY_PREFERRED_AI_TARGET, prefs.preferredAiTarget.name)
+            .putBoolean(KEY_CLEAR_SEARCH_ON_LAUNCH, prefs.clearSearchOnLaunch)
+            .putString(KEY_AMBIENT_CANVAS_STYLE, prefs.ambientCanvasStyle.name)
+            .putBoolean(KEY_SCROLL_EDGE_HAPTICS, prefs.scrollEdgeHaptics)
+            .putBoolean(KEY_SHOW_FPS_RAM_HUD, prefs.showFpsRamHud)
+            .putBoolean(KEY_MONARCH_ADAPTIVE_CARD_LOCK, prefs.monarchAdaptiveCardLock)
             .apply()
     }
 
     fun update(transform: (LauncherPrefs) -> LauncherPrefs): LauncherPrefs {
-        val next = transform(load())
+        val next = transform(load()).withClampedBounds()
         save(next)
-        return next
+        return load()
     }
 
     fun isSeeded(): Boolean = sp.getBoolean(KEY_SEEDED, false)
@@ -386,6 +504,22 @@ class PrefsStore(context: Context) {
         private const val KEY_WAVE_ALPHABET_RAIL = "wave_alphabet_rail"
         private const val KEY_WIDGET_STACK_ENABLED = "widget_stack_enabled"
         private const val KEY_QUICK_SCRATCHPAD_NOTE = "quick_scratchpad_note"
+        private const val KEY_DOCK_MARGIN_BOTTOM_DP = "dock_margin_bottom_dp"
+        private const val KEY_DOCK_ICON_SCALE = "dock_icon_scale"
+        private const val KEY_DOCK_ACCENT_TINT = "dock_accent_tint"
+        private const val KEY_FOCUS_PROFILE_MODE = "focus_profile_mode"
+        private const val KEY_WORK_SCHEDULE_START_HOUR = "work_schedule_start_hour"
+        private const val KEY_WORK_SCHEDULE_END_HOUR = "work_schedule_end_hour"
+        private const val KEY_WORK_WEEKDAYS_ONLY = "work_weekdays_only"
+        private const val KEY_FOCUS_SEARCH_POSITION = "focus_search_position"
+        private const val KEY_SHOW_SEARCH_AI_HANDOFF = "show_search_ai_handoff"
+        private const val KEY_SEARCH_PROVIDER = "search_provider"
+        private const val KEY_PREFERRED_AI_TARGET = "preferred_ai_target"
+        private const val KEY_CLEAR_SEARCH_ON_LAUNCH = "clear_search_on_launch"
+        private const val KEY_AMBIENT_CANVAS_STYLE = "ambient_canvas_style"
+        private const val KEY_SCROLL_EDGE_HAPTICS = "scroll_edge_haptics"
+        private const val KEY_SHOW_FPS_RAM_HUD = "show_fps_ram_hud"
+        private const val KEY_MONARCH_ADAPTIVE_CARD_LOCK = "monarch_adaptive_card_lock"
         private const val KEY_SEEDED = "initial_seeded_v1"
         private const val KEY_NEURAL_SEEDED = "neural_seeded_v4"
     }
