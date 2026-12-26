@@ -273,6 +273,14 @@ class FocusPageView(
         focusProfileChipRow = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            val pad = UiKit.dp(context, 3f)
+            setPadding(pad, pad, pad, pad)
+            background = UiKit.roundedBg(
+                UiKit.COLOR_SURFACE_ELEVATED,
+                UiKit.dp(context, 14f).toFloat(),
+                UiKit.COLOR_BORDER,
+                UiKit.dp(context, 1f)
+            )
         }
         val chipOrder = listOf(
             FocusProfileMode.AUTO_SCHEDULE,
@@ -287,11 +295,11 @@ class FocusPageView(
                 textSize = 10.5f
                 gravity = Gravity.CENTER
                 maxLines = 1
-                val ph = UiKit.dp(context, 8f)
-                val pv = UiKit.dp(context, 4f)
+                val ph = UiKit.dp(context, 9f)
+                val pv = UiKit.dp(context, 5f)
                 setPadding(ph, pv, ph, pv)
                 layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-                    if (idx > 0) marginStart = UiKit.dp(context, 4f)
+                    if (idx > 0) marginStart = UiKit.dp(context, 2f)
                 }
                 setOnClickListener {
                     if (lastPrefs.hapticFeedback) {
@@ -558,12 +566,12 @@ class FocusPageView(
             } else {
                 mode.shortRu
             }
-            chip.typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            chip.typeface = if (active) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
             chip.setTextColor(if (active) UiKit.COLOR_OLED_BLACK else UiKit.COLOR_TEXT_SECONDARY)
             chip.background = if (active) {
-                UiKit.roundedBg(accent, UiKit.dp(context, 11f).toFloat(), accent, 1)
+                UiKit.roundedBg(accent, UiKit.dp(context, 10f).toFloat())
             } else {
-                GlassStyleHelper.surfaceBackground(context, prefs, radiusDp = 11f, accentStroke = false, ripple = true)
+                null
             }
         }
 
@@ -657,23 +665,25 @@ class FocusPageView(
                 val hourView = TextClock(context).apply {
                     format24Hour = "HH"
                     format12Hour = "HH"
-                    textSize = 52f * scale
+                    textSize = 54f * scale
+                    fontFeatureSettings = "tnum"
                     setTextColor(UiKit.COLOR_TEXT_PRIMARY)
                     typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                    letterSpacing = -0.04f
+                    letterSpacing = -0.045f
                     includeFontPadding = false
                     setShadowLayer(8f, 0f, 2f, Color.argb(140, 0, 0, 0))
                 }
                 val minView = TextClock(context).apply {
                     format24Hour = "mm"
                     format12Hour = "mm"
-                    textSize = 52f * scale
+                    textSize = 54f * scale
+                    fontFeatureSettings = "tnum"
                     setTextColor(accent)
-                    alpha = 0.92f
+                    alpha = 0.94f
                     typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-                    letterSpacing = -0.04f
+                    letterSpacing = -0.045f
                     includeFontPadding = false
-                    translationY = -UiKit.dp(context, 10f * scale).toFloat()
+                    translationY = -UiKit.dp(context, 11f * scale).toFloat()
                     setShadowLayer(8f, 0f, 2f, Color.argb(140, 0, 0, 0))
                 }
                 stackedCol.addView(hourView)
@@ -927,12 +937,12 @@ class FocusPageView(
                     resolveInlinePreview(leftApp, liveSummaries) != null ||
                         resolveInlinePreview(rightApp, liveSummaries) != null
                     )
-                val pillHeightPx = UiKit.dp(context, if (rowHasInlinePreview) 58f else 48f)
+                val pillHeightPx = UiKit.dp(context, if (rowHasInlinePreview) 60f else 54f)
 
                 val row = LinearLayout(context).apply {
                     orientation = HORIZONTAL
                     layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-                        bottomMargin = UiKit.dp(context, 8f)
+                        bottomMargin = UiKit.dp(context, 9f)
                     }
                 }
                 for (c in 0..1) {
@@ -946,7 +956,7 @@ class FocusPageView(
                         }
                         val pill = buildFocusListPill(app, prefs, iconPx, showDots, inlinePreview)
                         pill.layoutParams = LayoutParams(0, pillHeightPx, 1f).apply {
-                            if (c == 0) marginEnd = UiKit.dp(context, 8f)
+                            if (c == 0) marginEnd = UiKit.dp(context, 9f)
                         }
                         animatedItems.add(pill)
                         row.addView(pill)
@@ -1047,7 +1057,7 @@ class FocusPageView(
             background = GlassStyleHelper.surfaceBackground(
                 context = context,
                 prefs = prefs,
-                radiusDp = 14f,
+                radiusDp = 16f,
                 accentStroke = hasAlert,
                 ripple = true
             )

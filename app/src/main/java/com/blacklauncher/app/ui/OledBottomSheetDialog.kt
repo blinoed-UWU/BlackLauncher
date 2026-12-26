@@ -40,33 +40,33 @@ class OledBottomSheetDialog(
         }
 
         val radii = floatArrayOf(
-            UiKit.dp(context, 24f).toFloat(), UiKit.dp(context, 24f).toFloat(),
-            UiKit.dp(context, 24f).toFloat(), UiKit.dp(context, 24f).toFloat(),
+            UiKit.dp(context, 28f).toFloat(), UiKit.dp(context, 28f).toFloat(),
+            UiKit.dp(context, 28f).toFloat(), UiKit.dp(context, 28f).toFloat(),
             0f, 0f, 0f, 0f
         )
         val sheetBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadii = radii
             setColor(UiKit.COLOR_SURFACE)
-            setStroke(UiKit.dp(context, 1f), UiKit.COLOR_BORDER)
+            setStroke(UiKit.dp(context, 1f), UiKit.COLOR_BORDER_STRONG)
         }
 
         sheetContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = sheetBg
             isClickable = true
-            val ph = UiKit.dp(context, 18f)
-            setPadding(ph, UiKit.dp(context, 10f), ph, UiKit.dp(context, 22f))
+            val ph = UiKit.dp(context, 20f)
+            setPadding(ph, UiKit.dp(context, 10f), ph, UiKit.dp(context, 24f))
         }
 
         // Top drag handle pill
         val handle = View(context).apply {
-            layoutParams = LinearLayout.LayoutParams(UiKit.dp(context, 40f), UiKit.dp(context, 4f)).apply {
+            layoutParams = LinearLayout.LayoutParams(UiKit.dp(context, 38f), UiKit.dp(context, 4f)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = UiKit.dp(context, 12f)
+                bottomMargin = UiKit.dp(context, 14f)
             }
             background = UiKit.roundedBg(
-                Color.argb(120, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
+                Color.argb(115, 255, 255, 255),
                 UiKit.dp(context, 2f).toFloat()
             )
         }

@@ -12,21 +12,25 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import com.blacklauncher.app.R
 import com.blacklauncher.app.data.LauncherRepository
 import com.blacklauncher.app.services.GestureActionHelper
 import com.blacklauncher.app.services.MediaSessionController
 import com.blacklauncher.app.services.TorchController
+import java.util.Locale
 
 /**
- * Integrated VoidLauncher-style Glass Control Center.
- * Triggered by swipe-down on the desktop: provides live Media/Ring volume sliders,
- * Screen Brightness control, 2x4 Quick Toggle tiles, active Media Bar, and live RAM/Battery telemetry.
+ * Obsidian Precision Glass Control Center.
+ * Features crisp vector-icon 2×4 quick toggle squircles, single-line tabular telemetry header,
+ * pure-Canvas CapsuleSliderView controls for Media/Ring/Brightness, and active Media Bar.
  */
 object ControlCenterSheet {
 
@@ -53,25 +57,33 @@ object ControlCenterSheet {
             orientation = LinearLayout.VERTICAL
         }
 
-        // 1. Header + RAM / Battery Telemetry
+        // 1. Header + Compact Single-Line Tabular Telemetry
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, UiKit.dp(activity, 10f))
+            setPadding(0, 0, 0, UiKit.dp(activity, 14f))
         }
         val titleCol = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = UiKit.dp(activity, 8f)
+            }
         }
         val titleTv = TextView(activity).apply {
-            text = "Панель управления"
-            textSize = 18.5f
-            typeface = Typeface.DEFAULT_BOLD
+            text = "Управление"
+            textSize = 19f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            letterSpacing = -0.02f
             setTextColor(UiKit.COLOR_TEXT_PRIMARY)
+            maxLines = 1
         }
         val telemetryTv = TextView(activity).apply {
             textSize = 12f
+            fontFeatureSettings = "tnum"
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
             setTextColor(UiKit.COLOR_TEXT_SECONDARY)
+            setPadding(0, UiKit.dp(activity, 2f), 0, 0)
         }
         fun refreshTelemetry() {
             val mi = ActivityManager.MemoryInfo()
@@ -88,56 +100,36 @@ object ControlCenterSheet {
             } else {
                 runCatching { bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1 }.getOrDefault(-1)
             }
-            val batText = if (bat in 0..100) "  ·  Заряд $bat%" else ""
-            telemetryTv.text = String.format("ОЗУ %.1f / %.1f ГБ свободно%s", availGb, totalGb, batText)
+            val batText = if (bat in 0..100) "  ·  $bat%" else ""
+            telemetryTv.text = String.format(Locale.US, "%.1f / %.1f ГБ ОЗУ%s", availGb, totalGb, batText)
         }
         refreshTelemetry()
         titleCol.addView(titleTv)
         titleCol.addView(telemetryTv)
 
-        val aiChip = TextView(activity).apply {
-            text = "ИИ-Студия"
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(UiKit.COLOR_OLED_BLACK)
-            val ph = UiKit.dp(activity, 10f)
-            val pv = UiKit.dp(activity, 6f)
-            setPadding(ph, pv, ph, pv)
-            background = UiKit.rippleRounded(accent, UiKit.dp(activity, 12f).toFloat())
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = UiKit.dp(activity, 6f) }
-            setOnClickListener {
-                sheet.dismiss()
-                onOpenNeuralStudio()
-            }
+        val aiChip = buildHeaderPill(activity, "Студия", R.drawable.ic_sparkles, filled = true, accent = accent) {
+            sheet.dismiss()
+            onOpenNeuralStudio()
         }
-        val settingsChip = TextView(activity).apply {
-            text = "Настройки"
-            textSize = 12f
-            setTextColor(accent)
-            val ph = UiKit.dp(activity, 10f)
-            val pv = UiKit.dp(activity, 6f)
-            setPadding(ph, pv, ph, pv)
-            background = GlassStyleHelper.surfaceBackground(activity, prefs, radiusDp = 12f, accentStroke = true)
-            setOnClickListener {
-                sheet.dismiss()
-                onOpenSettings()
-            }
+        (aiChip.layoutParams as LinearLayout.LayoutParams).marginEnd = UiKit.dp(activity, 7f)
+
+        val settingsChip = buildHeaderPill(activity, "Настройки", R.drawable.ic_settings, filled = false, accent = accent) {
+            sheet.dismiss()
+            onOpenSettings()
         }
+
         header.addView(titleCol)
         header.addView(aiChip)
         header.addView(settingsChip)
         root.addView(header)
 
-        // 2. 2×4 Glass Quick Toggle Grid
+        // 2. 2×4 Obsidian Quick Toggle Squircle Grid with crisp monochrome vector icons
         val gridHolder = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = UiKit.dp(activity, 10f) }
+            ).apply { bottomMargin = UiKit.dp(activity, 12f) }
         }
 
         fun ringerLabel(): Pair<String, Boolean> {
@@ -145,7 +137,7 @@ object ControlCenterSheet {
             return when (mode) {
                 AudioManager.RINGER_MODE_SILENT -> "Без звука" to false
                 AudioManager.RINGER_MODE_VIBRATE -> "Вибрация" to true
-                else -> "Звук Вкл" to true
+                else -> "Включён" to true
             }
         }
 
@@ -155,28 +147,34 @@ object ControlCenterSheet {
             val torchActive = TorchController.isTorchOn.value
             val (soundTitle, soundActive) = ringerLabel()
 
-            data class TileSpec(val title: String, val subtitle: String, val active: Boolean, val onClick: () -> Unit)
+            data class TileSpec(
+                val iconRes: Int,
+                val title: String,
+                val subtitle: String,
+                val active: Boolean,
+                val onClick: () -> Unit
+            )
 
             val tiles = listOf(
-                TileSpec("Сеть", "Wi-Fi", true) {
+                TileSpec(R.drawable.ic_wifi, "Сеть", "Wi-Fi", true) {
                     sheet.dismiss()
                     onOpenWifiPanel()
                 },
-                TileSpec("Bluetooth", "Устройства", false) {
+                TileSpec(R.drawable.ic_bluetooth, "Bluetooth", "Устройства", false) {
                     sheet.dismiss()
                     runCatching {
                         activity.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
                 },
-                TileSpec("Фонарик", if (torchActive) "Включён" else "Выкл", torchActive) {
+                TileSpec(R.drawable.ic_flashlight, "Фонарик", if (torchActive) "Включён" else "Выкл", torchActive) {
                     TorchController.toggle(activity)
                     rebuildTiles()
                 },
-                TileSpec("Дзен", if (curPrefs.zenModeActive) "Активен" else "Выкл", curPrefs.zenModeActive) {
+                TileSpec(R.drawable.ic_zen, "Дзен", if (curPrefs.zenModeActive) "Активен" else "Выкл", curPrefs.zenModeActive) {
                     onToggleZen()
                     rebuildTiles()
                 },
-                TileSpec("Звук", soundTitle, soundActive) {
+                TileSpec(R.drawable.ic_volume, "Звук", soundTitle, soundActive) {
                     if (audio != null) {
                         val next = when (audio.ringerMode) {
                             AudioManager.RINGER_MODE_NORMAL -> AudioManager.RINGER_MODE_VIBRATE
@@ -193,18 +191,18 @@ object ControlCenterSheet {
                         rebuildTiles()
                     }
                 },
-                TileSpec("Поворот", if (curPrefs.allowRotation) "Авто" else "Портрет", curPrefs.allowRotation) {
+                TileSpec(R.drawable.ic_rotate, "Поворот", if (curPrefs.allowRotation) "Авто" else "Портрет", curPrefs.allowRotation) {
                     repo.updatePrefs { it.copy(allowRotation = !it.allowRotation) }
                     rebuildTiles()
                 },
-                TileSpec("ОЗУ Кэш", "Очистить", false) {
+                TileSpec(R.drawable.ic_ram_clean, "Кэш ОЗУ", "Очистить", false) {
                     val freedKb = repo.iconCache.currentMemoryUsageKb()
                     repo.iconCache.trimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
                     System.gc()
                     refreshTelemetry()
                     Toast.makeText(activity, "Кэш оптимизирован (~$freedKb КБ)", Toast.LENGTH_SHORT).show()
                 },
-                TileSpec("Замок", "Погасить", false) {
+                TileSpec(R.drawable.ic_lock_mono, "Экран", "Погасить", false) {
                     sheet.dismiss()
                     GestureActionHelper.handleDoubleTapLock(activity, curPrefs.copy(doubleTapLock = true))
                 }
@@ -216,37 +214,72 @@ object ControlCenterSheet {
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = UiKit.dp(activity, 8f) }
+                    ).apply {
+                        if (r == 0) bottomMargin = UiKit.dp(activity, 8f)
+                    }
                 }
                 for (c in 0..3) {
                     val spec = tiles[r * 4 + c]
                     val tileView = LinearLayout(activity).apply {
                         orientation = LinearLayout.VERTICAL
                         gravity = Gravity.CENTER_VERTICAL
-                        val p = UiKit.dp(activity, 9f)
+                        val p = UiKit.dp(activity, 10f)
                         setPadding(p, p, p, p)
                         background = if (spec.active) {
-                            UiKit.rippleRounded(accent, UiKit.dp(activity, 14f).toFloat(), accent, 1)
+                            UiKit.rippleRounded(accent, UiKit.dp(activity, 18f).toFloat())
                         } else {
-                            GlassStyleHelper.surfaceBackground(activity, curPrefs, radiusDp = 14f, ripple = true)
+                            GlassStyleHelper.surfaceBackground(activity, curPrefs, radiusDp = 18f, ripple = true)
                         }
-                        layoutParams = LinearLayout.LayoutParams(0, UiKit.dp(activity, 58f), 1f).apply {
-                            if (c > 0) marginStart = UiKit.dp(activity, 7f)
+                        layoutParams = LinearLayout.LayoutParams(0, UiKit.dp(activity, 76f), 1f).apply {
+                            if (c > 0) marginStart = UiKit.dp(activity, 8f)
                         }
                         setOnClickListener { spec.onClick() }
                     }
+
+                    val topRow = FrameLayout(activity).apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { bottomMargin = UiKit.dp(activity, 8f) }
+                    }
+                    topRow.addView(ImageView(activity).apply {
+                        setImageDrawable(
+                            UiKit.tintedIcon(
+                                activity,
+                                spec.iconRes,
+                                18f,
+                                if (spec.active) UiKit.COLOR_OLED_BLACK else UiKit.COLOR_TEXT_PRIMARY
+                            )
+                        )
+                        layoutParams = FrameLayout.LayoutParams(
+                            UiKit.dp(activity, 18f),
+                            UiKit.dp(activity, 18f),
+                            Gravity.START or Gravity.CENTER_VERTICAL
+                        )
+                    })
+                    if (spec.active) {
+                        val dotPx = UiKit.dp(activity, 6f)
+                        topRow.addView(View(activity).apply {
+                            layoutParams = FrameLayout.LayoutParams(dotPx, dotPx, Gravity.END or Gravity.CENTER_VERTICAL)
+                            background = UiKit.roundedBg(Color.argb(150, 0, 0, 0), dotPx / 2f)
+                        })
+                    }
+                    tileView.addView(topRow)
+
                     tileView.addView(TextView(activity).apply {
                         text = spec.title
                         textSize = 12.5f
-                        typeface = Typeface.DEFAULT_BOLD
+                        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                         maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
                         setTextColor(if (spec.active) UiKit.COLOR_OLED_BLACK else UiKit.COLOR_TEXT_PRIMARY)
                     })
                     tileView.addView(TextView(activity).apply {
                         text = spec.subtitle
                         textSize = 10.5f
                         maxLines = 1
-                        setTextColor(if (spec.active) Color.argb(190, 0, 0, 0) else UiKit.COLOR_TEXT_SECONDARY)
+                        ellipsize = TextUtils.TruncateAt.END
+                        setTextColor(if (spec.active) Color.argb(185, 0, 0, 0) else UiKit.COLOR_TEXT_SECONDARY)
                     })
                     row.addView(tileView)
                 }
@@ -256,29 +289,22 @@ object ControlCenterSheet {
         rebuildTiles()
         root.addView(gridHolder)
 
-        // 3. Live Sliders Card (Media Volume, Ring Volume, Brightness)
-        val slidersCard = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            val p = UiKit.dp(activity, 12f)
-            setPadding(p, p, p, p)
-            background = GlassStyleHelper.surfaceBackground(activity, prefs, radiusDp = 16f, ripple = false)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = UiKit.dp(activity, 10f) }
-        }
-
+        // 3. Thick Hardware-Style Capsule Sliders (Media, Ring, Brightness)
+        val slidersGap = UiKit.dp(activity, 8f)
         if (audio != null) {
-            addVolumeSlider(activity, slidersCard, audio, AudioManager.STREAM_MUSIC, "Медиа громкость")
-            addVolumeSlider(activity, slidersCard, audio, AudioManager.STREAM_RING, "Громкость звонка")
+            addVolumeCapsule(activity, root, audio, AudioManager.STREAM_MUSIC, "Медиа", R.drawable.ic_volume, accent, slidersGap)
+            addVolumeCapsule(activity, root, audio, AudioManager.STREAM_RING, "Звонок", R.drawable.ic_bell, accent, slidersGap)
         }
-        addBrightnessSlider(activity, slidersCard)
-        root.addView(slidersCard)
+        addBrightnessCapsule(activity, root, accent)
 
         // 4. Active Media Bar (only shown if media session active)
         val mediaSnap = mediaController.state.value
         if (mediaSnap != null) {
             val mediaBar = MediaBarView(activity).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = UiKit.dp(activity, 12f) }
                 onOpenPlayer = {
                     sheet.dismiss()
                     mediaController.openPlayer()
@@ -295,92 +321,113 @@ object ControlCenterSheet {
         sheet.show()
     }
 
-    private fun addVolumeSlider(
+    private fun buildHeaderPill(
+        context: Context,
+        label: String,
+        iconRes: Int,
+        filled: Boolean,
+        accent: Int,
+        onClick: () -> Unit
+    ): TextView = TextView(context).apply {
+        text = label
+        textSize = 12f
+        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        gravity = Gravity.CENTER_VERTICAL
+        compoundDrawablePadding = UiKit.dp(context, 5f)
+        val fg = if (filled) UiKit.COLOR_OLED_BLACK else UiKit.COLOR_TEXT_PRIMARY
+        setTextColor(fg)
+        setCompoundDrawablesRelative(UiKit.tintedIcon(context, iconRes, 13.5f, if (filled) fg else accent), null, null, null)
+        val ph = UiKit.dp(context, 11f)
+        val pv = UiKit.dp(context, 7f)
+        setPadding(ph, pv, ph, pv)
+        background = if (filled) {
+            UiKit.rippleRounded(accent, UiKit.dp(context, 12f).toFloat())
+        } else {
+            UiKit.rippleRounded(UiKit.COLOR_PILL, UiKit.dp(context, 12f).toFloat(), UiKit.COLOR_BORDER, UiKit.dp(context, 1f))
+        }
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        setOnClickListener { onClick() }
+    }
+
+    private fun addVolumeCapsule(
         context: Context,
         parent: LinearLayout,
         audio: AudioManager,
         stream: Int,
-        title: String
+        title: String,
+        iconRes: Int,
+        accent: Int,
+        bottomMarginPx: Int
     ) {
         val maxVol = audio.getStreamMaxVolume(stream).coerceAtLeast(1)
         val curVol = audio.getStreamVolume(stream).coerceIn(0, maxVol)
-        val label = TextView(context).apply {
-            text = "$title: ${(curVol * 100) / maxVol}%"
-            textSize = 12.5f
-            setTextColor(UiKit.COLOR_TEXT_SECONDARY)
-        }
-        val seek = SeekBar(context).apply {
-            max = maxVol
-            progress = curVol
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
-                    label.text = "$title: ${(p * 100) / maxVol}%"
-                    if (fromUser) {
-                        runCatching { audio.setStreamVolume(stream, p, 0) }
-                    }
+        val slider = CapsuleSliderView(
+            context = context,
+            labelText = title,
+            iconRes = iconRes,
+            accentColor = accent,
+            initialFraction = curVol.toFloat() / maxVol.toFloat()
+        ).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                UiKit.dp(context, 44f)
+            ).apply { bottomMargin = bottomMarginPx }
+            onFractionChanged = { frac, fromUser ->
+                if (fromUser) {
+                    val target = (frac * maxVol).toInt().coerceIn(0, maxVol)
+                    runCatching { audio.setStreamVolume(stream, target, 0) }
                 }
-                override fun onStartTrackingTouch(sb: SeekBar?) = Unit
-                override fun onStopTrackingTouch(sb: SeekBar?) = Unit
-            })
+            }
         }
-        parent.addView(label)
-        parent.addView(seek)
+        parent.addView(slider)
     }
 
-    private fun addBrightnessSlider(activity: Activity, parent: LinearLayout) {
+    private fun addBrightnessCapsule(activity: Activity, parent: LinearLayout, accent: Int) {
         val canWrite = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.System.canWrite(activity)
         val cur = runCatching {
             Settings.System.getInt(activity.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 140)
         }.getOrDefault(140).coerceIn(10, 255)
 
-        val label = TextView(activity).apply {
-            val suffix = if (canWrite) "" else "  (нажми, чтобы открыть Экран)"
-            text = "Яркость экрана: ${(cur * 100) / 255}%$suffix"
-            textSize = 12.5f
-            setTextColor(UiKit.COLOR_TEXT_SECONDARY)
-            setPadding(0, UiKit.dp(activity, 4f), 0, 0)
-            if (!canWrite) {
-                setOnClickListener {
+        val slider = CapsuleSliderView(
+            context = activity,
+            labelText = "Яркость",
+            iconRes = R.drawable.ic_sun,
+            accentColor = accent,
+            initialFraction = cur / 255f,
+            hintText = if (canWrite) null else "Открыть"
+        ).apply {
+            interactive = canWrite
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                UiKit.dp(activity, 44f)
+            )
+            onFractionChanged = { frac, fromUser ->
+                if (fromUser && canWrite) {
+                    val v = (frac * 255f).toInt().coerceIn(10, 255)
                     runCatching {
-                        activity.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        Settings.System.putInt(
+                            activity.contentResolver,
+                            Settings.System.SCREEN_BRIGHTNESS_MODE,
+                            Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                        )
+                        Settings.System.putInt(activity.contentResolver, Settings.System.SCREEN_BRIGHTNESS, v)
                     }
                 }
             }
-        }
-        val seek = SeekBar(activity).apply {
-            max = 255
-            progress = cur
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
-                    val v = p.coerceIn(10, 255)
-                    label.text = "Яркость экрана: ${(v * 100) / 255}%"
-                    if (fromUser && canWrite) {
-                        runCatching {
-                            Settings.System.putInt(
-                                activity.contentResolver,
-                                Settings.System.SCREEN_BRIGHTNESS_MODE,
-                                Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
-                            )
-                            Settings.System.putInt(activity.contentResolver, Settings.System.SCREEN_BRIGHTNESS, v)
-                        }
+            onBlockedTap = {
+                runCatching {
+                    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${activity.packageName}"))
+                    } else {
+                        Intent(Settings.ACTION_DISPLAY_SETTINGS)
                     }
+                    activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
-                override fun onStartTrackingTouch(sb: SeekBar?) {
-                    if (!canWrite) {
-                        runCatching {
-                            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${activity.packageName}"))
-                            } else {
-                                Intent(Settings.ACTION_DISPLAY_SETTINGS)
-                            }
-                            activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
-                    }
-                }
-                override fun onStopTrackingTouch(sb: SeekBar?) = Unit
-            })
+            }
         }
-        parent.addView(label)
-        parent.addView(seek)
+        parent.addView(slider)
     }
 }

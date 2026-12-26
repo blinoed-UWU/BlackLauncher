@@ -399,22 +399,39 @@ class FocusWidgetStackView(context: Context) : LinearLayout(context) {
         )
 
         val batLabel = when {
-            batteryPercent in 0..100 && isCharging -> "⚡ $batteryPercent% Зарядка"
+            batteryPercent in 0..100 && isCharging -> "$batteryPercent% · Заряд"
             batteryPercent in 0..100 -> "$batteryPercent% Батарея"
             else -> "Питание OK"
         }
         glanceBatteryPill.text = batLabel
+        glanceBatteryPill.fontFeatureSettings = "tnum"
         glanceBatteryPill.setTextColor(if (isCharging) UiKit.COLOR_OK else UiKit.COLOR_TEXT_PRIMARY)
+        glanceBatteryPill.compoundDrawablePadding = UiKit.dp(context, 4f)
+        glanceBatteryPill.setCompoundDrawablesRelative(
+            UiKit.tintedIcon(context, R.drawable.ic_bolt, 12f, if (isCharging) UiKit.COLOR_OK else accent),
+            null, null, null
+        )
 
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val mi = ActivityManager.MemoryInfo()
         am?.getMemoryInfo(mi)
         val freeGb = mi.availMem / (1024.0 * 1024.0 * 1024.0)
-        glanceRamPill.text = String.format(Locale.US, "ОЗУ %.1f ГБ", freeGb)
-        glanceRamPill.setTextColor(accent)
+        glanceRamPill.text = String.format(Locale.US, "%.1f ГБ своб.", freeGb)
+        glanceRamPill.fontFeatureSettings = "tnum"
+        glanceRamPill.setTextColor(UiKit.COLOR_TEXT_PRIMARY)
+        glanceRamPill.compoundDrawablePadding = UiKit.dp(context, 4f)
+        glanceRamPill.setCompoundDrawablesRelative(
+            UiKit.tintedIcon(context, R.drawable.ic_ram_clean, 12f, accent),
+            null, null, null
+        )
 
-        glanceStatusPill.text = if (prefs.zenModeActive) "Дзен · Активен" else "0% сеть · Офлайн"
+        glanceStatusPill.text = if (prefs.zenModeActive) "Дзен" else "Офлайн"
         glanceStatusPill.setTextColor(if (prefs.zenModeActive) accent else UiKit.COLOR_TEXT_SECONDARY)
+        glanceStatusPill.compoundDrawablePadding = UiKit.dp(context, 4f)
+        glanceStatusPill.setCompoundDrawablesRelative(
+            UiKit.tintedIcon(context, if (prefs.zenModeActive) R.drawable.ic_zen else R.drawable.ic_shield, 12f, if (prefs.zenModeActive) accent else UiKit.COLOR_OK),
+            null, null, null
+        )
 
         val pillBg = UiKit.roundedBg(UiKit.COLOR_PILL, UiKit.dp(context, 10f).toFloat(), UiKit.COLOR_BORDER, 1)
         glanceBatteryPill.background = pillBg

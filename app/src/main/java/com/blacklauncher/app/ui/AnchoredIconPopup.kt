@@ -163,10 +163,10 @@ class AnchoredIconPopup(
             actionStrip.addView(btn)
         }
 
-        addStripBtn(if (app.isFavorite) "★" else "☆", "Избранное", if (app.isFavorite) accent else UiKit.COLOR_TEXT_PRIMARY) {
+        addStripIconBtn(R.drawable.ic_star, "Избранное", if (app.isFavorite) accent else UiKit.COLOR_TEXT_SECONDARY) {
             repo.toggleFavorite(app.key)
         }
-        addStripBtn("✎", "Переименовать") {
+        addStripIconBtn(R.drawable.ic_edit, "Переименовать") {
             FolderAndActionDialogs.showRenameDialog(ctx, "Переименовать", app.displayLabel) { name ->
                 repo.renameApp(app.key, name?.trim()?.ifEmpty { null })
             }
@@ -175,7 +175,7 @@ class AnchoredIconPopup(
             repo.setHidden(app.key, true)
             Toast.makeText(ctx, "${app.displayLabel} скрыт в Vault", Toast.LENGTH_SHORT).show()
         }
-        addStripBtn("i", "О приложении") {
+        addStripIconBtn(R.drawable.ic_info, "О приложении") {
             runCatching {
                 ctx.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
@@ -186,7 +186,7 @@ class AnchoredIconPopup(
             }
         }
         if (homeShortcut != null) {
-            addStripBtn("✕", "Убрать с экрана", UiKit.COLOR_DANGER) {
+            addStripIconBtn(R.drawable.ic_trash, "Убрать с экрана", UiKit.COLOR_DANGER) {
                 if (prefs.desktopLocked) {
                     Toast.makeText(ctx, "Рабочий стол закреплён", Toast.LENGTH_SHORT).show()
                 } else {
@@ -194,7 +194,7 @@ class AnchoredIconPopup(
                 }
             }
         } else {
-            addStripBtn("✕", "Удалить", UiKit.COLOR_DANGER) {
+            addStripIconBtn(R.drawable.ic_trash, "Удалить", UiKit.COLOR_DANGER) {
                 UiKit.uninstallOrOpenAppInfo(ctx, app.key.packageName)
             }
         }

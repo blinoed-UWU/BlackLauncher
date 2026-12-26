@@ -132,29 +132,28 @@ class SettingsActivity : AppCompatActivity() {
             setPadding(ph, pv, ph, UiKit.dp(this@SettingsActivity, 8f))
             setBackgroundColor(UiKit.COLOR_OLED_BLACK)
         }
-        val backBtn = TextView(this).apply {
-            text = "←"
-            textSize = 22f
-            setTextColor(UiKit.COLOR_TEXT_PRIMARY)
-            setPadding(UiKit.dp(this@SettingsActivity, 6f), 0, UiKit.dp(this@SettingsActivity, 14f), 0)
-            setOnClickListener { finish() }
-        }
+        val backBtn = UiKit.buildTopBarBackButton(this) { finish() }
         val titleView = TextView(this).apply {
             text = getString(R.string.settings_title)
             textSize = 18.5f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            letterSpacing = -0.02f
             setTextColor(UiKit.COLOR_TEXT_PRIMARY)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val guideQuickChip = TextView(this).apply {
-            text = "? Гид v6"
+            text = "Гид v6"
             textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(repo.prefs.value.resolvedAccentColor)
-            val ph = UiKit.dp(this@SettingsActivity, 10f)
-            val pv = UiKit.dp(this@SettingsActivity, 6f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            gravity = Gravity.CENTER_VERTICAL
+            compoundDrawablePadding = UiKit.dp(this@SettingsActivity, 5f)
+            val accentCol = repo.prefs.value.resolvedAccentColor
+            setTextColor(accentCol)
+            setCompoundDrawablesRelative(UiKit.tintedIcon(this@SettingsActivity, R.drawable.ic_book, 13.5f, accentCol), null, null, null)
+            val ph = UiKit.dp(this@SettingsActivity, 11f)
+            val pv = UiKit.dp(this@SettingsActivity, 7f)
             setPadding(ph, pv, ph, pv)
-            background = UiKit.rippleRounded(UiKit.COLOR_PILL, UiKit.dp(this@SettingsActivity, 12f).toFloat(), UiKit.COLOR_BORDER, 1)
+            background = UiKit.rippleRounded(UiKit.COLOR_SURFACE_ELEVATED, UiKit.dp(this@SettingsActivity, 12f).toFloat(), UiKit.COLOR_BORDER, 1)
             setOnClickListener { showGestureAndFeaturesGuideSheet() }
         }
         topBar.addView(backBtn)
@@ -1134,7 +1133,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         contentColumn.addView(TextView(this).apply {
-            text = "Black Launcher v6.0.0 · Void Synthesis Edition\n0 разрешений на Интернет и Камеру · 100% офлайн и локально"
+            text = "Black Launcher v6.1.0 · Obsidian Precision\n0 разрешений на Интернет и Камеру · 100% офлайн"
             textSize = 11.5f
             gravity = Gravity.CENTER
             setTextColor(UiKit.COLOR_TEXT_MUTED)
@@ -1173,16 +1172,17 @@ class SettingsActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
         }
 
-        fun addPresetChip(title: String, subtitle: String, onApply: () -> Unit) {
+        fun addPresetChip(iconRes: Int, title: String, subtitle: String, onApply: () -> Unit) {
             val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                val ph = UiKit.dp(this@SettingsActivity, 12f)
-                val pv = UiKit.dp(this@SettingsActivity, 9f)
-                setPadding(ph, pv, ph, pv)
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                val ph = UiKit.dp(this@SettingsActivity, 11f)
+                val pv = UiKit.dp(this@SettingsActivity, 10f)
+                setPadding(ph, pv, UiKit.dp(this@SettingsActivity, 13f), pv)
                 background = UiKit.rippleRounded(
-                    UiKit.COLOR_SURFACE,
-                    UiKit.dp(this@SettingsActivity, 14f).toFloat(),
-                    Color.argb(95, Color.red(accent), Color.green(accent), Color.blue(accent)),
+                    UiKit.COLOR_SURFACE_ELEVATED,
+                    UiKit.dp(this@SettingsActivity, 15f).toFloat(),
+                    UiKit.COLOR_BORDER,
                     1
                 )
                 layoutParams = LinearLayout.LayoutParams(
@@ -1196,24 +1196,38 @@ class SettingsActivity : AppCompatActivity() {
                     rebuildUi()
                 }
             }
-            card.addView(TextView(this).apply {
+            val iconWell = ImageView(this).apply {
+                val s = UiKit.dp(this@SettingsActivity, 32f)
+                val p = UiKit.dp(this@SettingsActivity, 7.5f)
+                setPadding(p, p, p, p)
+                setImageDrawable(UiKit.tintedIcon(this@SettingsActivity, iconRes, 17f, accent))
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                background = UiKit.accentTintedPill(accent, s / 2f, fillAlpha = 28, strokeAlpha = 70)
+                layoutParams = LinearLayout.LayoutParams(s, s).apply {
+                    marginEnd = UiKit.dp(this@SettingsActivity, 10f)
+                }
+            }
+            val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            textCol.addView(TextView(this).apply {
                 text = title
                 textSize = 13f
-                typeface = Typeface.DEFAULT_BOLD
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 setTextColor(UiKit.COLOR_TEXT_PRIMARY)
                 maxLines = 1
             })
-            card.addView(TextView(this).apply {
+            textCol.addView(TextView(this).apply {
                 text = subtitle
                 textSize = 10.5f
                 setTextColor(UiKit.COLOR_TEXT_SECONDARY)
                 maxLines = 1
-                setPadding(0, UiKit.dp(this@SettingsActivity, 2f), 0, 0)
+                setPadding(0, UiKit.dp(this@SettingsActivity, 1.5f), 0, 0)
             })
+            card.addView(iconWell)
+            card.addView(textCol)
             row.addView(card)
         }
 
-        addPresetChip("⚡ 2 ГБ Турбо", "0 мс · Чистый OLED · Мин. ОЗУ") {
+        addPresetChip(R.drawable.ic_bolt, "2 ГБ Турбо", "0 мс · Чистый OLED · Мин. ОЗУ") {
             repo.updatePrefs {
                 it.copy(
                     perfMode = PerfMode.ULTRA_LIGHT,
@@ -1227,10 +1241,10 @@ class SettingsActivity : AppCompatActivity() {
                     liquidTouchRipple = false
                 )
             }
-            Toast.makeText(this, "⚡ Пресет «2 ГБ Турбо» применён", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Пресет «2 ГБ Турбо» применён", Toast.LENGTH_SHORT).show()
         }
 
-        addPresetChip("🌌 Void Glass", "Матовое стекло · Контуры Monarch") {
+        addPresetChip(R.drawable.ic_layers, "Void Glass", "Матовое стекло · Контуры Monarch") {
             repo.updatePrefs {
                 it.copy(
                     perfMode = PerfMode.AUTO,
@@ -1243,10 +1257,10 @@ class SettingsActivity : AppCompatActivity() {
                     waveAlphabetRail = true
                 )
             }
-            Toast.makeText(this, "🌌 Пресет «Void Glass» применён", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Пресет «Void Glass» применён", Toast.LENGTH_SHORT).show()
         }
 
-        addPresetChip("🎯 Фокус-День", "Авто 09–18 · QSB снизу · Стек") {
+        addPresetChip(R.drawable.ic_target, "Фокус-День", "Авто 09–18 · QSB снизу · Стек") {
             repo.updatePrefs {
                 it.copy(
                     homeMode = HomeMode.HYBRID,
@@ -1260,10 +1274,10 @@ class SettingsActivity : AppCompatActivity() {
                     inlineFocusNotifications = true
                 )
             }
-            Toast.makeText(this, "🎯 Пресет «Фокус-День» применён", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Пресет «Фокус-День» применён", Toast.LENGTH_SHORT).show()
         }
 
-        addPresetChip("📐 Сетка 5×6", "2D Bento · Док 6 слотов") {
+        addPresetChip(R.drawable.ic_grid_view, "Сетка 5×6", "2D Bento · Док 6 слотов") {
             repo.updatePrefs {
                 it.copy(
                     gridCols = 5,
@@ -1273,7 +1287,7 @@ class SettingsActivity : AppCompatActivity() {
                     showHomeLabels = true
                 )
             }
-            Toast.makeText(this, "📐 Пресет «Сетка 5×6» применён", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Пресет «Сетка 5×6» применён", Toast.LENGTH_SHORT).show()
         }
 
         scroller.addView(row)
@@ -1730,29 +1744,45 @@ class SettingsActivity : AppCompatActivity() {
         keywords: String = "",
         onClick: () -> Unit
     ) {
+        val divider = if (parent.childCount > 0) {
+            UiKit.hairlineDivider(this, marginHorizontalDp = 6f).also { parent.addView(it) }
+        } else null
         val row = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val pv = UiKit.dp(this@SettingsActivity, 10f)
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            val pv = UiKit.dp(this@SettingsActivity, 11f)
             val ph = UiKit.dp(this@SettingsActivity, 6f)
             setPadding(ph, pv, ph, pv)
             background = UiKit.rippleRounded(Color.TRANSPARENT, UiKit.dp(this@SettingsActivity, 10f).toFloat())
             setOnClickListener { onClick() }
         }
-        row.addView(TextView(this).apply {
+        val textCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = UiKit.dp(this@SettingsActivity, 8f)
+            }
+        }
+        textCol.addView(TextView(this).apply {
             text = title
             textSize = 14.5f
             setTextColor(UiKit.COLOR_TEXT_PRIMARY)
         })
-        row.addView(TextView(this).apply {
+        textCol.addView(TextView(this).apply {
             text = subtitle
             textSize = 12.5f
             setTextColor(accentColor)
             setPadding(0, UiKit.dp(this@SettingsActivity, 2f), 0, 0)
         })
+        row.addView(textCol)
+        row.addView(ImageView(this).apply {
+            setImageDrawable(UiKit.tintedIcon(this@SettingsActivity, R.drawable.ic_chevron_right, 16f, UiKit.COLOR_TEXT_MUTED))
+            alpha = 0.7f
+            layoutParams = LinearLayout.LayoutParams(UiKit.dp(this@SettingsActivity, 16f), UiKit.dp(this@SettingsActivity, 16f))
+        })
         parent.addView(row)
         activeSection?.rows?.add(
             IndexedRow(
-                views = listOf(row),
+                views = listOfNotNull(divider, row),
                 searchBlob = "$title $subtitle $keywords".lowercase(Locale.ROOT)
             )
         )
@@ -1765,21 +1795,27 @@ class SettingsActivity : AppCompatActivity() {
         keywords: String = "",
         onChanged: (Boolean) -> Unit
     ) {
+        val divider = if (parent.childCount > 0) {
+            UiKit.hairlineDivider(this, marginHorizontalDp = 6f).also { parent.addView(it) }
+        } else null
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            val pv = UiKit.dp(this@SettingsActivity, 8f)
+            val pv = UiKit.dp(this@SettingsActivity, 9f)
             val ph = UiKit.dp(this@SettingsActivity, 6f)
             setPadding(ph, pv, ph, pv)
         }
         val label = TextView(this).apply {
             text = title
-            textSize = 14.5f
+            textSize = 14f
             setTextColor(UiKit.COLOR_TEXT_PRIMARY)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = UiKit.dp(this@SettingsActivity, 10f)
+            }
         }
         val sw = SwitchCompat(this).apply {
             isChecked = checked
+            UiKit.styleSwitch(this, repo.prefs.value.resolvedAccentColor)
             setOnCheckedChangeListener { _, isChecked -> onChanged(isChecked) }
         }
         row.addView(label)
@@ -1788,7 +1824,7 @@ class SettingsActivity : AppCompatActivity() {
         parent.addView(row)
         activeSection?.rows?.add(
             IndexedRow(
-                views = listOf(row),
+                views = listOfNotNull(divider, row),
                 searchBlob = "$title $keywords".lowercase(Locale.ROOT)
             )
         )
@@ -1864,6 +1900,7 @@ class SettingsActivity : AppCompatActivity() {
         val seek = SeekBar(this).apply {
             this.max = (max - min).coerceAtLeast(1)
             progress = (current - min).coerceIn(0, this.max)
+            UiKit.styleSeekBar(this, repo.prefs.value.resolvedAccentColor)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
                     label.text = "$title: ${valueText(min + p)}"

@@ -1,12 +1,13 @@
 <div align="center">
   <img src="docs/assets/icon-stealth-apex.svg" alt="Black Launcher Stealth Apex" width="88" height="88" />
-  <h1>Black Launcher v6.0.0 («Void Synthesis Edition»)</h1>
+  <h1>Black Launcher v6.1.0 («Obsidian Precision Edition»)</h1>
   <p>
-    <strong>Сверхлёгкий флагманский Android-лаунчер весом 1069.5 КБ (1.044 МБ) на чистом Kotlin без доступа к сети (0 разрешений <code>INTERNET</code>): 2D Bento-карточки и живые папки <code>2×2</code> с углами Monarch <code>20dp</code>, расписания Фокуса, ИИ-мост через системные Intent, процедурный Ambient OLED Canvas, волновой алфавит, <code>#теги</code> + Power Omnibox и глубокие оптимизации под 2 ГБ ОЗУ.</strong>
+    <strong>Сверхлёгкий флагманский Android-лаунчер весом 1083.4 КБ (1.058 МБ) на чистом Kotlin без доступа к сети (0 разрешений <code>INTERNET</code>): дизайн-система Obsidian Precision, 16 единых векторных иконок, 44dp капсульные слайдеры, 2D Bento-карточки и живые папки <code>2×2</code> с углами Monarch <code>20dp</code>, расписания Фокуса, ИИ-мост через системные Intent и глубокие оптимизации под 2 ГБ ОЗУ.</strong>
   </p>
   <p>
-    <a href="https://blinoed-uwu.github.io/BlackLauncher/"><strong>Открыть сайт и Live Ателье v6</strong></a> ·
-    <a href="https://github.com/blinoed-UWU/BlackLauncher/releases/download/v6.0.0/BlackLauncher-v6.0.0-release.apk"><strong>Скачать Release APK (1069.5 КБ)</strong></a> ·
+    <a href="https://blinoed-uwu.github.io/BlackLauncher/"><strong>Открыть сайт и Live Ателье v6.1</strong></a> ·
+    <a href="https://github.com/blinoed-UWU/BlackLauncher/releases/download/v6.1.0/BlackLauncher-v6.1.0-release.apk"><strong>Скачать Release APK (1083.4 КБ)</strong></a> ·
+    <a href="DESIGN.md"><strong>Дизайн-система</strong></a> ·
     <a href="SECURITY.md"><strong>Приватность и проверка APK</strong></a> ·
     <a href="docs/NEURAL_EXTENSIONS_SPEC.md"><strong>Спецификация ИИ-модулей</strong></a> ·
     <a href="CHANGELOG.md"><strong>Changelog</strong></a>
@@ -15,10 +16,10 @@
     <a href="https://github.com/blinoed-UWU/BlackLauncher/actions/workflows/android-ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/blinoed-UWU/BlackLauncher/android-ci.yml?branch=main&style=flat-square&label=Android%20CI" alt="Android CI Status" />
     </a>
-    <a href="https://github.com/blinoed-UWU/BlackLauncher/releases/tag/v6.0.0">
-      <img src="https://img.shields.io/badge/Release-v6.0.0%20Void%20Synthesis-38BDF8?style=flat-square" alt="Release v6.0.0" />
+    <a href="https://github.com/blinoed-UWU/BlackLauncher/releases/tag/v6.1.0">
+      <img src="https://img.shields.io/badge/Release-v6.1.0%20Obsidian%20Precision-38BDF8?style=flat-square" alt="Release v6.1.0" />
     </a>
-    <img src="https://img.shields.io/badge/APK-1069.5%20KB%20(1.044%20MB)-34D399?style=flat-square" alt="APK 1069.5 KB" />
+    <img src="https://img.shields.io/badge/APK-1083.4%20KB%20(1.058%20MB)-34D399?style=flat-square" alt="APK 1083.4 KB" />
     <img src="https://img.shields.io/badge/INTERNET%20%2F%20CAMERA-0%20permissions-22C55E?style=flat-square" alt="Zero Internet and Camera permissions" />
     <img src="https://img.shields.io/badge/Android-8.0%E2%80%9315%2B%20(API%2026%E2%80%9335)-11131B?style=flat-square" alt="Android 8.0-15+ Min API 26" />
     <img src="https://img.shields.io/badge/UI-Pure%20Kotlin%20Views-0EA5E9?style=flat-square" alt="Pure Kotlin Views" />
@@ -28,7 +29,18 @@
 
 ---
 
-## Что нового в v6.0.0 («Void Synthesis Edition»)
+## Что нового в v6.1.0 («Obsidian Precision Design Edition»)
+
+Полный редизайн всех экранов приложения и веб-сайта в единой системе **[DESIGN.md](DESIGN.md)** — **Obsidian Precision** (`#000000 → #0B0C10 → #12141B → #191C26`, hairline-бордеры `0x1AFFFFFF` / `0x29FFFFFF`, нулевой визуальный шум и строгая табличная типографика `tnum`):
+
+- **16 единых векторных иконок** (`24dp`, `1.75–1.8` stroke, `#FFFFFF` tintable) — замена разнородных эмодзи и ASCII-символов во всём приложении (`ControlCenterSheet`, `AnchoredIconPopup`, `SettingsActivity`, `FocusWidgetStackView`, `NeuralStudioActivity`).
+- **Кастомный `CapsuleSliderView` (`44dp`)** в Панели управления — чистый Canvas без аллокаций в `onDraw()` с двойным контрастом иконки/текста и тактильными отсечками по краям.
+- **Темизированные `SwitchCompat` и `SeekBar`** (`UiKit.styleSwitch` / `styleSeekBar`) — контрастный белый бегунок `#F5F6FA` на полупрозрачном акцентном треке (`alpha=165`).
+- **Фокус-экран и Bento-сетка 2×2**: единая сегментированная капсула расписаний (`Авто · Работа · Вечер · Все · Мин`), верхнее выравнивание блока информации в карточке `2×2` (категория/счётчик запусков/`#теги`), вложенные ячейки `13dp` с подписями `9.5sp` в живой папке `2×2`.
+- **Чистые списки настроек и центрированные панели действий**: hairline-разделители автоматически скрываются при фильтрации в `SettingsActivity`, а кнопки промпт-моста в `NeuralStudioActivity` и панель `«✦ Спросить ИИ»` в `AppDrawerView` выровнены строго по центру.
+- **Обновлённый сайт (`docs/`)**: единые токены Obsidian Precision, `tabular-nums`, specular inset-блики и сегментированная шкала расписаний.
+
+## Фундамент v6.0.0 («Void Synthesis Edition»)
 
 Шестой релиз объединяет оригинальную clean-room реализацию лучших UX-идей современных лаунчеров (*VoidLauncher `Navoto01` & `Foxpace`, Niagara, Kvaesitso, Smart Launcher 6*) с точечной инженерной оптимизацией под устройства от **2 ГБ ОЗУ**:
 
@@ -72,7 +84,7 @@
 
 | Критерий | **Black Launcher v6** | VoidLauncher | Niagara Launcher | Kvaesitso | Smart Launcher 6 | Lawnchair |
 |---|---|---|---|---|---|---|
-| **Размер APK** | **1069.5 КБ (1.044 МБ)** | < 2–4 МБ | ~12–16 МБ | ~18–25 МБ | ~22–30 МБ | ~10–18 МБ |
+| **Размер APK** | **1083.4 КБ (1.058 МБ)** | < 2–4 МБ | ~12–16 МБ | ~18–25 МБ | ~22–30 МБ | ~10–18 МБ |
 | **Нагрузка на ОЗУ / слабые смартфоны** | **Минимальная** (Pure Views, авто-тюнер от 2 ГБ, 75% hot cache) | Минимальная | Лёгкая | Средняя (Compose) | Средняя / выше | Средняя |
 | **0 разрешений `INTERNET` (офлайн)** | **Да (проверяется в CI)** | **Да** | Нет | Нет (опц. плагины) | Нет | Нет |
 | **2D Bento-карточки + живые папки `2×2`** | **Да (Monarch `20dp`, 1-тап старт)** | **Да (2D Resize)** | Нет (список) | Нет | Icon Groups (Pro) | Нет |
@@ -151,18 +163,18 @@ flowchart TD
 
 ## Замеры, приватность и верификация
 
-| Параметр | Фактический результат (v6.0.0) |
+| Параметр | Фактический результат (v6.1.0) |
 |---|---|
 | Архитектура | Чистый Kotlin + Android Views/Canvas + SQLite WAL v5 (без Compose, Material и WebView) |
-| Версия (`aapt2 dump badging`) | `com.blacklauncher.app` · `versionCode=6` · `versionName="6.0.0"` · API `26–35` |
-| Размер подписанного Release APK | **1069.5 КБ** (`1.044 МБ` · `1 095 165` байт · `R8 minify` + `shrinkResources`) |
+| Версия (`aapt2 dump badging`) | `com.blacklauncher.app` · `versionCode=7` · `versionName="6.1.0"` · API `26–35` |
+| Размер подписанного Release APK | **1083.4 КБ** (`1.058 МБ` · `1 109 391` байт · `R8 minify` + `shrinkResources`) |
 | Разрешения `INTERNET` и `CAMERA` | **0** (`aapt2 dump permissions` PASS · `0` сокетов · `0` WebView · AI Handoff только через `ACTION_SEND` / `ACTION_VIEW`) |
 | Цифровая подпись (`apksigner verify`) | **PASS** (APK Signature Scheme v2, 1 подписант) |
 | Миграция и резервные копии | Живое обновление **SQLite v4 → v5** поверх v5.0.0 без потери данных + **BackupSerializer v6** (совместим с v1–v5) |
-| Фреймтайм (`dumpsys gfxinfo`, 2 246 кадров) | **50th: 6 мс** (GPU 3 мс) · **90th: 12 мс** (GPU 6 мс) · **95th: 15 мс** (GPU 8 мс) · Jank **0.98%** (`22 / 2246`, `0` slow bitmap uploads) |
-| Память (`dumpsys meminfo`, Waydroid v6) | **Dalvik Heap Alloc 6.03 МБ** (`6 172 КБ`) · Java Heap PSS `19.30 МБ` · Total PSS `121.82 МБ` (`0` сокетов · `0` WebView) |
+| Фреймтайм (`dumpsys gfxinfo`, 245 кадров) | **50th: 5 мс** (GPU 3 мс) · **90th: 12 мс** (GPU 6 мс) · **95th: 14 мс** (GPU 9 мс) · Jank **2.86%** (`7 / 245`, `0` slow bitmap uploads) |
+| Память (`dumpsys meminfo`, Waydroid v6.1) | **Java Heap PSS 9.63 МБ** (`9 864 КБ`) · Total PSS `75.31 МБ` (`77 120 КБ`) · Warm launch `52 мс` / `81 мс` (`0` сокетов · `0` WebView) |
 | Автотесты и стабильность | **56 / 56 JUnit4** (12 наборов) + `lintVitalRelease` PASS + `0` фатальных сбоев в `logcat` |
-| SHA-256 (`BlackLauncher-v6.0.0-release.apk`) | `156b9e8f04b264630114dbbd05e984bdd03be31eec83817b6ad983190c4b5784` |
+| SHA-256 (`BlackLauncher-v6.1.0-release.apk`) | `c8dc421b671f83a7039200198b098aeae116f01c16cdbf681f17b148460bb3cb` |
 
 ---
 
@@ -180,13 +192,13 @@ cd BlackLauncher
 
 ```bash
 # 1. Убедиться, что в APK нет INTERNET и CAMERA
-aapt2 dump permissions BlackLauncher-v6.0.0-release.apk
+aapt2 dump permissions BlackLauncher-v6.1.0-release.apk
 
 # 2. Проверить цифровую подпись APK (v2/v3)
-apksigner verify --verbose BlackLauncher-v6.0.0-release.apk
+apksigner verify --verbose BlackLauncher-v6.1.0-release.apk
 
 # 3. Сверить контрольную сумму SHA-256
-sha256sum BlackLauncher-v6.0.0-release.apk
+sha256sum BlackLauncher-v6.1.0-release.apk
 ```
 
 Лицензия: [MIT](LICENSE) · Сообщить об уязвимости: [SECURITY.md](SECURITY.md) · Правила контрибуции: [CONTRIBUTING.md](CONTRIBUTING.md).

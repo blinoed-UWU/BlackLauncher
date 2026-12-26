@@ -10,8 +10,10 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.provider.Settings
@@ -20,25 +22,135 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.DrawableCompat
+import com.blacklauncher.app.R
 import com.blacklauncher.app.icons.IconMasker
 import com.blacklauncher.app.model.IconShape
 
 object UiKit {
     const val COLOR_OLED_BLACK = 0xFF000000.toInt()
-    const val COLOR_SURFACE = 0xFF0C0C10.toInt()
-    const val COLOR_PILL = 0xFF16161D.toInt()
-    const val COLOR_BORDER = 0xFF262632.toInt()
-    const val COLOR_TEXT_PRIMARY = 0xFFF4F4F6.toInt()
-    const val COLOR_TEXT_SECONDARY = 0xFF9CA3AF.toInt()
-    const val COLOR_TEXT_MUTED = 0xFF6B7280.toInt()
+    const val COLOR_SURFACE = 0xFF0B0C10.toInt()
+    const val COLOR_SURFACE_ELEVATED = 0xFF12141B.toInt()
+    const val COLOR_PILL = 0xFF191C26.toInt()
+    const val COLOR_BORDER = 0x1AFFFFFF.toInt()
+    const val COLOR_BORDER_STRONG = 0x29FFFFFF.toInt()
+    const val COLOR_DIVIDER = 0x12FFFFFF.toInt()
+    const val COLOR_TEXT_PRIMARY = 0xFFF5F6FA.toInt()
+    const val COLOR_TEXT_SECONDARY = 0xFFA1A7B8.toInt()
+    const val COLOR_TEXT_MUTED = 0xFF6B7285.toInt()
     const val COLOR_ACCENT = 0xFFE4E4E7.toInt()
-    const val COLOR_DANGER = 0xFFEF4444.toInt()
-    const val COLOR_OK = 0xFF22C55E.toInt()
+    const val COLOR_DANGER = 0xFFF87171.toInt()
+    const val COLOR_OK = 0xFF34D399.toInt()
 
     fun dp(context: Context, dp: Float): Int =
         (dp * context.resources.displayMetrics.density + 0.5f).toInt()
+
+    fun tintedIcon(context: Context, resId: Int, sizeDp: Float, tint: Int): Drawable? {
+        val d = ContextCompat.getDrawable(context, resId)?.mutate() ?: return null
+        DrawableCompat.setTint(d, tint)
+        val px = dp(context, sizeDp)
+        d.setBounds(0, 0, px, px)
+        return d
+    }
+
+    fun accentTintedPill(
+        accentColor: Int,
+        radiusPx: Float,
+        fillAlpha: Int = 34,
+        strokeAlpha: Int = 92,
+        strokeWidthPx: Int = 1
+    ): GradientDrawable = roundedBg(
+        fillColor = Color.argb(fillAlpha, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
+        radiusPx = radiusPx,
+        strokeColor = Color.argb(strokeAlpha, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
+        strokeWidthPx = strokeWidthPx
+    )
+
+    fun hairlineDivider(context: Context, marginHorizontalDp: Float = 0f, marginVerticalDp: Float = 0f): View =
+        View(context).apply {
+            setBackgroundColor(COLOR_DIVIDER)
+            val h = dp(context, 0.75f).coerceAtLeast(1)
+            val mh = dp(context, marginHorizontalDp)
+            val mv = dp(context, marginVerticalDp)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, h).apply {
+                setMargins(mh, mv, mh, mv)
+            }
+        }
+
+    fun buildTopBarBackButton(context: Context, onClick: () -> Unit): ImageView =
+        ImageView(context).apply {
+            contentDescription = "Назад"
+            setImageDrawable(tintedIcon(context, R.drawable.ic_arrow_back, 19f, COLOR_TEXT_PRIMARY))
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            val s = dp(context, 38f)
+            val p = dp(context, 9f)
+            setPadding(p, p, p, p)
+            background = rippleRounded(COLOR_SURFACE_ELEVATED, s / 2f, COLOR_BORDER, dp(context, 1f))
+            layoutParams = LinearLayout.LayoutParams(s, s).apply {
+                marginEnd = dp(context, 12f)
+            }
+            setOnClickListener { onClick() }
+        }
+
+    fun styleSwitch(sw: SwitchCompat, accentColor: Int) {
+        val states = arrayOf(
+            intArrayOf(android.R.attr.state_checked),
+            intArrayOf(-android.R.attr.state_checked)
+        )
+        val thumbColors = intArrayOf(
+            COLOR_TEXT_PRIMARY,
+            0xFF8E95A8.toInt()
+        )
+        val trackColors = intArrayOf(
+            Color.argb(165, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
+            0xFF232736.toInt()
+        )
+        sw.thumbTintList = ColorStateList(states, thumbColors)
+        sw.trackTintList = ColorStateList(states, trackColors)
+    }
+
+    fun styleSeekBar(seekBar: SeekBar, accentColor: Int) {
+        val ctx = seekBar.context
+        val trackH = dp(ctx, 5f)
+        val rad = trackH / 2f
+
+        val bg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = rad
+            setColor(0xFF232736.toInt())
+        }
+        val fill = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = rad
+            setColor(accentColor)
+        }
+        val layer = LayerDrawable(arrayOf(bg, ClipDrawable(fill, Gravity.START, ClipDrawable.HORIZONTAL))).apply {
+            setId(0, android.R.id.background)
+            setId(1, android.R.id.progress)
+            setLayerHeight(0, trackH)
+            setLayerGravity(0, Gravity.CENTER_VERTICAL)
+            setLayerHeight(1, trackH)
+            setLayerGravity(1, Gravity.CENTER_VERTICAL)
+        }
+        seekBar.progressDrawable = layer
+
+        val thumbSize = dp(ctx, 18f)
+        val thumb = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setSize(thumbSize, thumbSize)
+            setColor(COLOR_TEXT_PRIMARY)
+            setStroke(dp(ctx, 2.5f), COLOR_OLED_BLACK)
+        }
+        seekBar.thumb = thumb
+        seekBar.splitTrack = false
+        val ph = dp(ctx, 8f)
+        seekBar.setPadding(ph, seekBar.paddingTop, ph, seekBar.paddingBottom)
+    }
 
     fun uninstallOrOpenAppInfo(context: Context, packageName: String) {
         val isNonRemovableSystem = runCatching {

@@ -60,13 +60,7 @@ class NeuralStudioActivity : AppCompatActivity() {
             val p = UiKit.dp(this@NeuralStudioActivity, 14f)
             setPadding(p, p, p, p)
         }
-        topBar.addView(TextView(this).apply {
-            text = "←"
-            textSize = 22f
-            setTextColor(UiKit.COLOR_TEXT_PRIMARY)
-            setPadding(UiKit.dp(this@NeuralStudioActivity, 6f), 0, UiKit.dp(this@NeuralStudioActivity, 14f), 0)
-            setOnClickListener { finish() }
-        })
+        topBar.addView(UiKit.buildTopBarBackButton(this) { finish() })
         topBar.addView(TextView(this).apply {
             text = "ИИ-Студия функций"
             textSize = 18.5f
@@ -186,7 +180,7 @@ class NeuralStudioActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = UiKit.dp(this@NeuralStudioActivity, 8f) }
         }
-        bridgeRow.addView(makeHalfBtn("Промпт для ИИ (ChatGPT/Gemini)", UiKit.COLOR_PILL, UiKit.COLOR_TEXT_PRIMARY, false) {
+        bridgeRow.addView(makeHalfBtn("Промпт для ИИ", UiKit.COLOR_PILL, UiKit.COLOR_TEXT_PRIMARY, false, R.drawable.ic_sparkles, accent) {
             val req = promptInput.text.toString().trim().ifEmpty {
                 "Создай 2 полезных виджета и команду поиска для продуктивной работы"
             }
@@ -199,7 +193,7 @@ class NeuralStudioActivity : AppCompatActivity() {
             }
             runCatching { startActivity(Intent.createChooser(send, "Отправить промпт нейросети")) }
         })
-        bridgeRow.addView(makeHalfBtn("Импорт JSON от ИИ", UiKit.COLOR_PILL, accent, true) {
+        bridgeRow.addView(makeHalfBtn("Импорт JSON", UiKit.COLOR_PILL, accent, true, R.drawable.ic_backup, accent) {
             showJsonImportDialog()
         })
         creatorCard.addView(bridgeRow)
@@ -285,6 +279,7 @@ class NeuralStudioActivity : AppCompatActivity() {
 
             val sw = SwitchCompat(this).apply {
                 isChecked = ext.enabled
+                UiKit.styleSwitch(this, extAccent)
                 setOnCheckedChangeListener { _, checked ->
                     repo.toggleNeuralExtension(ext.id, checked)
                 }
@@ -428,18 +423,39 @@ class NeuralStudioActivity : AppCompatActivity() {
         setOnClickListener { onClick() }
     }
 
-    private fun makeHalfBtn(label: String, bg: Int, fg: Int, addStartMargin: Boolean, onClick: () -> Unit): TextView = TextView(this).apply {
-        text = label
-        textSize = 12f
-        typeface = Typeface.DEFAULT_BOLD
+    private fun makeHalfBtn(
+        label: String,
+        bg: Int,
+        fg: Int,
+        addStartMargin: Boolean,
+        iconRes: Int? = null,
+        iconTint: Int = fg,
+        onClick: () -> Unit
+    ): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
-        setTextColor(fg)
-        val pv = UiKit.dp(this@NeuralStudioActivity, 10f)
-        setPadding(UiKit.dp(this@NeuralStudioActivity, 8f), pv, UiKit.dp(this@NeuralStudioActivity, 8f), pv)
         background = UiKit.rippleRounded(bg, UiKit.dp(this@NeuralStudioActivity, 12f).toFloat(), UiKit.COLOR_BORDER, 1)
-        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+        layoutParams = LinearLayout.LayoutParams(0, UiKit.dp(this@NeuralStudioActivity, 44f), 1f).apply {
             if (addStartMargin) marginStart = UiKit.dp(this@NeuralStudioActivity, 8f)
         }
+        val ph = UiKit.dp(this@NeuralStudioActivity, 10f)
+        setPadding(ph, 0, ph, 0)
+        if (iconRes != null) {
+            addView(android.widget.ImageView(this@NeuralStudioActivity).apply {
+                setImageDrawable(UiKit.tintedIcon(this@NeuralStudioActivity, iconRes, 14f, iconTint))
+                layoutParams = LinearLayout.LayoutParams(
+                    UiKit.dp(this@NeuralStudioActivity, 14f),
+                    UiKit.dp(this@NeuralStudioActivity, 14f)
+                ).apply { marginEnd = UiKit.dp(this@NeuralStudioActivity, 6f) }
+            })
+        }
+        addView(TextView(this@NeuralStudioActivity).apply {
+            text = label
+            textSize = 12.5f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            maxLines = 1
+            setTextColor(fg)
+        })
         setOnClickListener { onClick() }
     }
 }

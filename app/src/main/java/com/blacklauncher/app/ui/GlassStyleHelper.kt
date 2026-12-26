@@ -56,28 +56,28 @@ object GlassStyleHelper {
                 cornerRadius = radiusPx
                 setColor(UiKit.COLOR_SURFACE)
                 val baseStroke = if (accentStroke) {
-                    Color.argb(125, Color.red(accent), Color.green(accent), Color.blue(accent))
+                    Color.argb(122, Color.red(accent), Color.green(accent), Color.blue(accent))
                 } else {
                     UiKit.COLOR_BORDER
                 }
-                if (strokeW > 0) setStroke(strokeW, scaleAlpha(baseStroke, if (accentStroke) maxOf(strokeFactor, 55) else strokeFactor))
+                if (strokeW > 0) setStroke(strokeW, scaleAlpha(baseStroke, if (accentStroke) maxOf(strokeFactor, 60) else strokeFactor))
             }
             SurfaceMaterial.SMOKED_GLASS -> GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = radiusPx
-                setColor(Color.argb(166, 12, 14, 21))
+                setColor(Color.argb(170, 11, 13, 19))
                 val baseStroke = if (accentStroke) {
                     Color.argb(138, Color.red(accent), Color.green(accent), Color.blue(accent))
                 } else {
-                    Color.argb(56, 255, 255, 255)
+                    Color.argb(38, 255, 255, 255)
                 }
-                if (strokeW > 0) setStroke(strokeW, scaleAlpha(baseStroke, if (accentStroke) maxOf(strokeFactor, 55) else strokeFactor))
+                if (strokeW > 0) setStroke(strokeW, scaleAlpha(baseStroke, if (accentStroke) maxOf(strokeFactor, 60) else strokeFactor))
             }
             SurfaceMaterial.LIQUID_FROSTED_GLASS -> GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(
-                    Color.argb(182, 28, 32, 46),
-                    Color.argb(148, 11, 13, 20)
+                    Color.argb(188, 26, 30, 44),
+                    Color.argb(152, 10, 12, 18)
                 )
             ).apply {
                 shape = GradientDrawable.RECTANGLE
@@ -85,9 +85,9 @@ object GlassStyleHelper {
                 val baseStroke = if (accentStroke) {
                     Color.argb(156, Color.red(accent), Color.green(accent), Color.blue(accent))
                 } else {
-                    Color.argb(82, 255, 255, 255)
+                    Color.argb(68, 255, 255, 255)
                 }
-                if (strokeW > 0) setStroke(strokeW, scaleAlpha(baseStroke, if (accentStroke) maxOf(strokeFactor, 55) else strokeFactor))
+                if (strokeW > 0) setStroke(strokeW, scaleAlpha(baseStroke, if (accentStroke) maxOf(strokeFactor, 60) else strokeFactor))
             }
         }
 
@@ -193,9 +193,9 @@ object GlassStyleHelper {
         strokeFactor: Int
     ): Drawable {
         val rawPeak = when (material) {
-            SurfaceMaterial.PURE_VOID_OLED -> 0
-            SurfaceMaterial.SMOKED_GLASS -> 74
-            SurfaceMaterial.LIQUID_FROSTED_GLASS -> 124
+            SurfaceMaterial.PURE_VOID_OLED -> 28
+            SurfaceMaterial.SMOKED_GLASS -> 78
+            SurfaceMaterial.LIQUID_FROSTED_GLASS -> 132
         }
         val scaledPeak = ((rawPeak * strokeFactor.coerceIn(0, 100)) / 100).coerceIn(0, 255)
         if (scaledPeak < 10) return base

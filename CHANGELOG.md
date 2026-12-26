@@ -1,5 +1,24 @@
 # Changelog
 
+## v6.1.0 — Obsidian Precision Design Edition (2026-12-26)
+- **Единая дизайн-система Obsidian Precision (`DESIGN.md`, `colors.xml`, `UiKit.kt`, `GlassStyleHelper.kt`):**
+  - Многослойная палитра обсидиановых поверхностей (`#000000 → #0B0C10 → #12141B → #191C26 → #242836`), единые hairline-рамки (`0x1AFFFFFF` / `0x29FFFFFF`), улучшенные specular-блики (`OLED 28`, `Smoked 78`, `Liquid 132`) и табличная типографика `tnum`.
+  - **16 новых монохромных векторных иконок** (`24dp`, `1.75–1.8` stroke, `#FFFFFF` tintable): `ic_arrow_back`, `ic_chevron_right`, `ic_bluetooth`, `ic_volume`, `ic_bell`, `ic_sun`, `ic_rotate`, `ic_ram_clean`, `ic_sparkles`, `ic_edit`, `ic_info`, `ic_trash`, `ic_book`, `ic_layers`, `ic_target`, `ic_shield`.
+  - **Кастомный `CapsuleSliderView` (`44dp`):** чистый Canvas без аллокаций в `onDraw()` с двойным контрастом иконки/текста, табличным `%` и тактильными отсечками на границах.
+  - **Темизированные `SwitchCompat` и `SeekBar`:** контрастный белый бегунок `#F5F6FA` на полупрозрачном акцентном треке (`alpha=165`) и сдержанный выключенный бегунок `#8E95A8` на `#232736`.
+- **Полный редизайн всех экранов Android-приложения:**
+  - `ControlCenterSheet`: компактная строка телеметрии `tnum`, векторные кнопки «Студия» / «Настройки», сквирклы `2×4` (`76dp`) с едиными векторными иконками и 3 `CapsuleSliderView`.
+  - `FocusPageView` & `FocusWidgetStackView`: табличные часы `tnum`, единая сегментированная капсула расписаний (`Авто · Работа · Вечер · Все · Мин`), векторные пилюли Glance (`ic_bolt`, `ic_ram_clean`, `ic_shield`) и пилюли избранного `54dp`/`60dp`.
+  - `CellGridLayout`: реальная категория и `ic_chevron_right` в карточках `2×1`; верхнее выравнивание блока `infoWell` в карточках `2×2` (категория/уведомление, `launchCount×`, `#теги`, футер `Bento W×H`/фокус); вложенные ячейки `13dp` с подписями `9.5sp` в живых папках `2×2`.
+  - `AnchoredIconPopup`, `AppDrawerView`, `NeuralStudioActivity`, `SettingsActivity`: векторные иконки меню, центрированная панель «✦ Спросить ИИ» (`accentTintedPill`), выровненные 44dp кнопки промпт-моста и импорта JSON, иконочные пресеты, `IndexedRow.views` со скрытием сиротских разделителей при поиске и обновлённый футер `v6.1.0 · Obsidian Precision`.
+- **Обновлённый веб-сайт (`docs/`) и документация:**
+  - `docs/styles.css`, `docs/index.html`, `docs/app.js` переведены на токены Obsidian Precision (`tabular-nums`, `::selection`, скроллбар, specular inset-блики, сегментированный переключатель расписаний).
+  - Добавлен [DESIGN.md](DESIGN.md) с полной спецификацией цветов, радиусов, отступов, иконографики и типографики.
+- **Сборка и проверки v6.1.0:**
+  - Подписанный Release APK (`BlackLauncher-v6.1.0-release.apk`): **1083.4 КБ** (`1.058 МБ`, `1 109 391` байт), `SHA-256`: `c8dc421b671f83a7039200198b098aeae116f01c16cdbf681f17b148460bb3cb`.
+  - **56 / 56** юнит-тестов JUnit4 (12 наборов), `lintVitalRelease`, `aapt2 dump permissions` (`0` `INTERNET`, `0` `CAMERA`) и `apksigner verify` (v2) — PASS.
+  - Live Waydroid E2E (`1080×2400 @ 420 dpi`, `245` кадров): **50th 5 мс** (GPU 3 мс), **90th 12 мс** (GPU 6 мс), **95th 14 мс** (GPU 9 мс), Janky `2.86%` (`7 / 245`, `0` slow bitmap uploads); **Java Heap PSS 9.63 МБ** (`9 864 КБ`), **Total PSS 75.31 МБ** (`77 120 КБ`), Warm launch `52 мс` (ИИ-Студия) / `81 мс` (Настройки), `0` сокетов, `0` WebView, `0` фатальных сбоев в `logcat`.
+
 ## v6.0.0 — Void Synthesis Edition (2026-12-19)
 - **Синтез UX нового поколения (Clean-Room архитектура по мотивам VoidLauncher, Niagara, Kvaesitso и Smart Launcher 6):**
   - **4-сторонние 2D Bento-карточки и живые папки `2×2` (`HomeItem`, `CellGridLayout`, `AnchoredIconPopup`):**

@@ -85,7 +85,7 @@
     });
     if (stageImg) {
       stageImg.src = tab.dataset.src || '';
-      stageImg.alt = tab.dataset.title || 'Black Launcher v6.0.0 скриншот';
+      stageImg.alt = tab.dataset.title || 'Black Launcher v6.1.0 скриншот';
     }
     if (stageTitle) stageTitle.textContent = tab.dataset.title || '';
     if (stageDesc) stageDesc.textContent = tab.dataset.desc || '';
@@ -108,7 +108,7 @@
     });
   });
 
-  // --- 3. Interactive Live Phone Atelier v6.0.0 ---
+  // --- 3. Interactive Live Phone Atelier v6.1.0 ---
   const atelierPhone = document.getElementById('atelierPhone');
   const atelierHint = document.getElementById('atelierHint');
   const surfaceSpecText = document.getElementById('surfaceSpecText');

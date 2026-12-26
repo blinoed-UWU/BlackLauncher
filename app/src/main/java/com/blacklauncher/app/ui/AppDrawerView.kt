@@ -280,14 +280,15 @@ class AppDrawerView(
             }
         }
         askAiBtn = TextView(context).apply {
-            text = "✦ Спросить ИИ"
+            text = "Спросить ИИ"
             textSize = 12.5f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            val ph = UiKit.dp(context, 10f)
-            val pv = UiKit.dp(context, 8.5f)
+            compoundDrawablePadding = UiKit.dp(context, 5f)
+            val ph = UiKit.dp(context, 12f)
+            val pv = UiKit.dp(context, 9f)
             setPadding(ph, pv, ph, pv)
             layoutParams = LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.05f).apply {
                 marginEnd = UiKit.dp(context, 6f)
@@ -986,10 +987,12 @@ class AppDrawerView(
         val showHandoff = trimmed.isNotEmpty() && prefs.showSearchAiHandoff
         aiHandoffRow.visibility = if (showHandoff) View.VISIBLE else View.GONE
         if (showHandoff) {
-            askAiBtn.setTextColor(UiKit.COLOR_OLED_BLACK)
-            askAiBtn.background = UiKit.rippleRounded(accent, UiKit.dp(context, 12f).toFloat(), accent, 1)
+            askAiBtn.text = "✦ Спросить ИИ"
+            askAiBtn.setTextColor(accent)
+            askAiBtn.setCompoundDrawablesRelative(null, null, null, null)
+            askAiBtn.background = UiKit.accentTintedPill(accent, UiKit.dp(context, 12f).toFloat(), fillAlpha = 36, strokeAlpha = 105)
             webHandoffBtn.text = "Поиск (${prefs.searchProvider.titleRu})"
-            webHandoffBtn.background = GlassStyleHelper.surfaceBackground(context, prefs, radiusDp = 12f, accentStroke = true, ripple = true)
+            webHandoffBtn.background = GlassStyleHelper.surfaceBackground(context, prefs, radiusDp = 12f, accentStroke = false, ripple = true)
             sysHandoffBtn.background = GlassStyleHelper.surfaceBackground(context, prefs, radiusDp = 12f, accentStroke = false, ripple = true)
         }
     }

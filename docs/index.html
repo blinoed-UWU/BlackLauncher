@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Black Launcher v6.0.0 — Void Synthesis OLED Android-лаунчер</title>
-  <meta name="description" content="Сверхлёгкий флагманский Android-лаунчер весом 1069.5 КБ (1.044 МБ) на чистом Kotlin без доступа к сети (0 INTERNET): 2D Bento-карточки и живые папки 2×2 с углами Monarch 20dp, расписания Фокуса, AI Handoff через Intent, Ambient OLED Canvas и оптимизации под 2 ГБ ОЗУ.">
+  <title>Black Launcher v6.1.0 — Obsidian Precision OLED Android-лаунчер</title>
+  <meta name="description" content="Сверхлёгкий флагманский Android-лаунчер на чистом Kotlin без доступа к сети (0 INTERNET): дизайн-система Obsidian Precision, 2D Bento-карточки и живые папки 2×2 с углами Monarch 20dp, капсульные слайдеры, расписания Фокуса и оптимизации под 2 ГБ ОЗУ.">
   <meta name="theme-color" content="#000000">
   <link rel="icon" type="image/svg+xml" href="assets/icon-stealth-apex.svg">
   <link rel="stylesheet" href="styles.css">
@@ -19,15 +19,15 @@
         <span>Black Launcher</span>
       </a>
       <nav class="main-nav" aria-label="Навигация по странице">
-        <a href="#atelier-live">Live Ателье v6</a>
-        <a href="#void-synthesis">Void Synthesis</a>
+        <a href="#atelier-live">Live Ателье v6.1</a>
+        <a href="#void-synthesis">Obsidian Precision</a>
         <a href="#compare">Сравнение</a>
         <a href="#neural-studio">ИИ-Студия</a>
         <a href="#specs">Проверка APK</a>
         <a href="https://github.com/blinoed-UWU/BlackLauncher" target="_blank" rel="noopener">GitHub</a>
       </nav>
-      <a class="btn btn-primary btn-sm" id="headerDownloadBtn" href="https://github.com/blinoed-UWU/BlackLauncher/releases/download/v6.0.0/BlackLauncher-v6.0.0-release.apk">
-        Скачать v6.0.0
+      <a class="btn btn-primary btn-sm" id="headerDownloadBtn" href="https://github.com/blinoed-UWU/BlackLauncher/releases/download/v6.1.0/BlackLauncher-v6.1.0-release.apk">
+        Скачать v6.1.0
       </a>
     </div>
   </header>
@@ -38,26 +38,26 @@
       <div class="container hero-grid">
         <div class="hero-copy">
           <div class="release-line">
-            <span class="version-pill">v6.0.0 Void Synthesis</span>
+            <span class="version-pill">v6.1.0 Obsidian Precision</span>
             <span class="meta-fact">Android 8.0–15+ (API 26–35)</span>
-            <span class="meta-fact" id="heroApkBadge">1069.5 КБ (1.044 МБ) · Подпись v2</span>
+            <span class="meta-fact" id="heroApkBadge">1083.4 КБ (1.058 МБ) · Подпись v2</span>
           </div>
 
-          <h1>Синтез лучших идей Android-лаунчеров в автономном бинарнике для экранов OLED и 2 ГБ ОЗУ.</h1>
+          <h1>Синтез лучших идей Android-лаунчеров в выверенном OLED-дизайне для экранов 120 Гц и 2 ГБ ОЗУ.</h1>
 
           <p class="hero-lead">
             Чистый Kotlin, нативные Android Views и SQLite WAL v5 без Jetpack Compose, WebView и аналитики.
-            В v6.0.0 появились 2D Bento-карточки и живые папки <code>2×2</code> с углами Monarch <code>20dp</code>,
-            расписания Фокуса, передача запросов в ИИ без <code>INTERNET</code>, процедурный Ambient OLED Canvas,
-            поиск по настройкам и глубокая оптимизация кэша и холодного старта.
+            В v6.1.0 весь интерфейс пересобран в дизайн-системе <strong>Obsidian Precision</strong>:
+            многослойные обсидиановые поверхности, 16 единых векторных иконок, 44dp капсульные слайдеры,
+            сегментированный переключатель расписаний, 2D Bento-карточки и живые папки <code>2×2</code> с углами Monarch <code>20dp</code>.
           </p>
 
           <div class="hero-actions">
-            <a class="btn btn-primary" id="heroDownloadBtn" href="https://github.com/blinoed-UWU/BlackLauncher/releases/download/v6.0.0/BlackLauncher-v6.0.0-release.apk">
-              Скачать APK v6.0.0
+            <a class="btn btn-primary" id="heroDownloadBtn" href="https://github.com/blinoed-UWU/BlackLauncher/releases/download/v6.1.0/BlackLauncher-v6.1.0-release.apk">
+              Скачать APK v6.1.0
             </a>
             <a class="btn btn-secondary" href="#atelier-live">
-              Открыть Live Ателье v6
+              Открыть Live Ателье v6.1
             </a>
             <a class="btn btn-ghost" href="https://github.com/blinoed-UWU/BlackLauncher" target="_blank" rel="noopener">
               Исходный код на GitHub
@@ -66,10 +66,10 @@
 
           <div class="checksum-box">
             <div class="checksum-head">
-              <span id="shaLabel">SHA-256 подписанного Release APK (v6.0.0 · 1 095 165 байт)</span>
+              <span id="shaLabel">SHA-256 подписанного Release APK (v6.1.0 · 1 109 391 байт)</span>
               <button type="button" class="inline-copy" id="copyShaBtn">Скопировать SHA-256</button>
             </div>
-            <code id="apkSha256">156b9e8f04b264630114dbbd05e984bdd03be31eec83817b6ad983190c4b5784</code>
+            <code id="apkSha256">c8dc421b671f83a7039200198b098aeae116f01c16cdbf681f17b148460bb3cb</code>
           </div>
 
           <dl class="hero-metrics" aria-label="Ключевые характеристики">
@@ -79,15 +79,15 @@
             </div>
             <div>
               <dt>Размер Release APK</dt>
-              <dd id="metricApkSize">1069.5 КБ (1.044 МБ)</dd>
+              <dd id="metricApkSize">1083.4 КБ (1.058 МБ)</dd>
             </div>
             <div>
-              <dt>Медиана кадра (v6)</dt>
-              <dd id="metricFrameTime">6 мс · 0.98% jank</dd>
+              <dt>Медиана кадра (v6.1)</dt>
+              <dd id="metricFrameTime">5 мс · GPU 3 мс</dd>
             </div>
             <div>
-              <dt>Dalvik Heap · Тесты</dt>
-              <dd id="metricMemoryTests">6.03 МБ · 56/56 JUnit</dd>
+              <dt>Java Heap PSS · Тесты</dt>
+              <dd id="metricMemoryTests">9.63 МБ · 56/56 JUnit</dd>
             </div>
           </dl>
         </div>
@@ -98,67 +98,67 @@
               <img
                 id="stageImage"
                 src="assets/screenshots/home_focus.png"
-                alt="Скриншот Black Launcher v6.0.0 из Waydroid: Фокус-экран с расписаниями, строкой поиска и стеком виджетов"
+                alt="Скриншот Black Launcher v6.1.0 Obsidian Precision из Waydroid: Фокус-экран с сегментированным расписанием, табличными часами и стеком виджетов"
                 width="1080"
                 height="2400"
               >
             </div>
           </div>
           <div class="stage-caption">
-            <strong id="stageTitle">Фокус-экран: расписания и стек виджетов</strong>
-            <p id="stageDesc">Чипы расписания («Авто · Работа · Вечер · Все»), настраиваемая позиция строки поиска, 4-карточный стек виджетов и живые превью уведомлений.</p>
+            <strong id="stageTitle">Фокус-экран: Obsidian Precision и расписания</strong>
+            <p id="stageDesc">Табличные часы (tnum), единая сегментированная капсула расписаний («Авто · Работа · Вечер · Все · Мин»), векторные пилюли Glance и живые превью уведомлений.</p>
           </div>
-          <div class="stage-tabs" role="tablist" aria-label="Скриншоты Black Launcher v6.0.0 из Waydroid">
+          <div class="stage-tabs" role="tablist" aria-label="Скриншоты Black Launcher v6.1.0 из Waydroid">
             <button type="button" class="stage-tab is-active" role="tab" aria-selected="true"
               data-src="assets/screenshots/home_focus.png"
-              data-title="Фокус-экран: расписания и стек виджетов"
-              data-desc="Чипы расписания («Авто · Работа · Вечер · Все»), настраиваемая позиция строки поиска, 4-карточный стек виджетов и живые превью уведомлений.">
-              Фокус v6
+              data-title="Фокус-экран: Obsidian Precision и расписания"
+              data-desc="Табличные часы (tnum), единая сегментированная капсула расписаний («Авто · Работа · Вечер · Все · Мин»), векторные пилюли Glance и живые превью уведомлений.">
+              Фокус v6.1
             </button>
             <button type="button" class="stage-tab" role="tab" aria-selected="false"
               data-src="assets/screenshots/home_grid.png"
               data-title="2D Bento-карточки, живая папка 2×2 и Monarch 20dp"
-              data-desc="Свободное 2D-изменение размера иконок и папок (1×1, 2×1, 2×2), запуск под-приложений в 1 тап из папки 2×2, Ambient OLED Canvas и гибкий Док 4–7 слотов.">
+              data-desc="Структурированные Bento-карточки 2×2 со счётчиком запусков и #тегами, вложенные ячейки 13dp в живой папке 2×2 и нулевой визуальный шум.">
               Bento-сетка
             </button>
             <button type="button" class="stage-tab" role="tab" aria-selected="false"
               data-src="assets/screenshots/app_drawer.png"
               data-title="App Drawer: AI Handoff без сети и волновой алфавит"
-              data-desc="Панель «✦ Спросить ИИ» и веб-поиска через системные Intent без разрешения INTERNET, Hex Inspector #00E5FF, чипы #тегов и косинусная волна букв.">
+              data-desc="Центрированная панель «✦ Спросить ИИ» с тонированной обсидиановой капсулой, Hex Inspector #00E5FF, чипы #тегов и косинусная волна букв.">
               Drawer &amp; ИИ
             </button>
             <button type="button" class="stage-tab" role="tab" aria-selected="false"
               data-src="assets/screenshots/control_center.png"
-              data-title="Панель управления свайпом вниз"
-              data-desc="Быстрые плитки 2×4, ползунки громкости и яркости, аппаратный фонарик без CAMERA, телеметрия ОЗУ/заряда и переход в ИИ-Студию.">
+              data-title="Панель управления с капсульными слайдерами"
+              data-desc="Плитки 2×4 (76dp сквирклы) с едиными векторными иконками, 3 чистых Canvas-слайдера 44dp с двойным контрастом, аппаратный фонарик и телеметрия в одну строку.">
               Панель
             </button>
             <button type="button" class="stage-tab" role="tab" aria-selected="false"
               data-src="assets/screenshots/neural_studio.png"
               data-title="Встроенная офлайн ИИ-Студия"
-              data-desc="Генерация виджетов, команд и тем по текстовому описанию за &lt;5 мс без интернета, промпт-мост и импорт JSON в декларативной песочнице.">
+              data-desc="Векторная навигация, выровненные 44dp кнопки промпт-моста и импорта JSON, генерация виджетов за &lt;5 мс без сети и контрастные переключатели.">
               ИИ-Студия
             </button>
             <button type="button" class="stage-tab" role="tab" aria-selected="false"
               data-src="assets/screenshots/settings.png"
-              data-title="Каталог настроек v6 с живым поиском и пресетами"
-              data-desc="Мгновенный фильтр настроек по ключевым словам, 1-тап пресеты («2 ГБ Турбо», «Void Glass»), Live FPS/RAM HUD и интерактивный гид по жестам.">
-              Настройки v6
+              data-title="Каталог настроек v6.1 Obsidian Precision"
+              data-desc="Живой поиск с авто-скрытием разделителей, иконочные 1-тап пресеты, контрастные переключатели, Live FPS/RAM HUD и единый векторный гид по жестам.">
+              Настройки v6.1
             </button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Interactive Live Phone Atelier v6.0.0 -->
+    <!-- Interactive Live Phone Atelier v6.1.0 -->
     <section id="atelier-live" class="section border-top">
       <div class="container">
         <div class="section-intro">
-          <h2>Интерактивное Live Ателье v6.0.0</h2>
+          <h2>Интерактивное Live Ателье v6.1.0</h2>
           <p>
-            Испытайте механики Void Synthesis прямо в браузере: переключайте процедурные фоны Ambient OLED Canvas,
-            меняйте размер 2D Bento-карточек и живой папки <code>2×2</code> с углами Monarch <code>20dp</code>,
-            проверяйте расписания Фокуса, перенос строки поиска и бесшовный AI Handoff без доступа к сети.
+            Испытайте дизайн-систему Obsidian Precision и механики Void Synthesis прямо в браузере:
+            переключайте поверхности и фоны Ambient OLED Canvas, меняйте размер 2D Bento-карточек и живой папки <code>2×2</code>
+            с углами Monarch <code>20dp</code>, проверяйте расписания Фокуса и бесшовный AI Handoff без сети.
           </p>
         </div>
 
@@ -528,15 +528,15 @@
       </div>
     </section>
 
-    <!-- Void Synthesis v6.0 + 2 GB RAM Engineering Optimizations -->
+    <!-- Obsidian Precision v6.1 + 2 GB RAM Engineering Optimizations -->
     <section id="void-synthesis" class="section border-top">
       <div class="container">
         <div class="section-intro">
-          <h2>Void Synthesis v6.0 и оптимизации под 2 ГБ ОЗУ</h2>
+          <h2>Obsidian Precision v6.1 и инженерия под 2 ГБ ОЗУ</h2>
           <p>
-            Шестой релиз объединяет чистую clean-room реализацию лучших механик VoidLauncher
-            (ветки <code>Navoto01</code> и <code>Foxpace</code>), Niagara, Kvaesitso и Smart Launcher 6
-            с точечными исправлениями узких мест памяти и SQLite для бюджетных Android-смартфонов.
+            Обновление v6.1.0 доводит до единства все поверхности приложения и веб-сайта (<a href="https://github.com/blinoed-UWU/BlackLauncher/blob/main/DESIGN.md" target="_blank" rel="noopener">DESIGN.md</a>),
+            сохраняя clean-room синтез лучших идей VoidLauncher, Niagara, Kvaesitso и Smart Launcher 6
+            и оптимизации памяти для бюджетных Android-смартфонов.
           </p>
         </div>
 
@@ -680,7 +680,7 @@
             <thead>
               <tr>
                 <th scope="col">Критерий</th>
-                <th scope="col" class="col-bl">Black Launcher v6</th>
+                <th scope="col" class="col-bl">Black Launcher v6.1</th>
                 <th scope="col">VoidLauncher</th>
                 <th scope="col">Niagara</th>
                 <th scope="col">Kvaesitso</th>
@@ -691,7 +691,7 @@
             <tbody>
               <tr>
                 <th scope="row">Размер APK</th>
-                <td class="col-bl" id="compareApkSize"><strong>1069.5 КБ</strong> (1.044 МБ)</td>
+                <td class="col-bl" id="compareApkSize"><strong>1083.4 КБ</strong> (1.058 МБ)</td>
                 <td>&lt; 2–4 МБ</td>
                 <td>~12–16 МБ</td>
                 <td>~18–25 МБ</td>
@@ -871,16 +871,16 @@
 
           <div class="verify-block">
             <h3>Независимая проверка APK до установки</h3>
-            <pre class="mini-cmd"><code>aapt2 dump permissions BlackLauncher-v6.0.0-release.apk
-apksigner verify --verbose BlackLauncher-v6.0.0-release.apk
-sha256sum BlackLauncher-v6.0.0-release.apk</code></pre>
+            <pre class="mini-cmd"><code>aapt2 dump permissions BlackLauncher-v6.1.0-release.apk
+apksigner verify --verbose BlackLauncher-v6.1.0-release.apk
+sha256sum BlackLauncher-v6.1.0-release.apk</code></pre>
           </div>
 
           <div class="install-steps">
             <h3>Установка за 3 шага</h3>
             <ol>
-              <li>Скачайте подписанный <strong>BlackLauncher-v6.0.0-release.apk</strong> с GitHub Releases и сверьте SHA-256.</li>
-              <li>Установите APK на Android 8.0+ (обновление поверх v5.0.0 автоматически мигрирует базу SQLite v4 → v5 без потери раскладки).</li>
+              <li>Скачайте подписанный <strong>BlackLauncher-v6.1.0-release.apk</strong> с GitHub Releases и сверьте SHA-256.</li>
+              <li>Установите APK на Android 8.0+ (обновление поверх v5/v6 сохраняет раскладку, папки и теги в SQLite WAL v5).</li>
               <li>Нажмите кнопку «Домой» и выберите <strong>Black Launcher</strong> домашним экраном по умолчанию.</li>
             </ol>
           </div>
@@ -888,19 +888,19 @@ sha256sum BlackLauncher-v6.0.0-release.apk</code></pre>
 
         <div class="spec-table-wrap">
           <table class="spec-table">
-            <caption class="sr-only">Технические характеристики Black Launcher v6.0.0</caption>
+            <caption class="sr-only">Технические характеристики Black Launcher v6.1.0</caption>
             <tbody>
               <tr>
                 <th scope="row">Версия и API</th>
-                <td>v6.0.0 (code 6 · Void Synthesis) · Android 8.0–15+ (minSdk 26 / targetSdk 35)</td>
+                <td>v6.1.0 (code 7 · Obsidian Precision) · Android 8.0–15+ (minSdk 26 / targetSdk 35)</td>
               </tr>
               <tr>
                 <th scope="row">Размер Release APK</th>
-                <td id="specApkSize"><strong>1069.5 КБ</strong> (1.044 МБ · 1 095 165 байт · R8 minify + shrinkResources + подпись v2)</td>
+                <td id="specApkSize"><strong>1083.4 КБ</strong> (1.058 МБ · 1 109 391 байт · R8 minify + shrinkResources + подпись v2)</td>
               </tr>
               <tr>
-                <th scope="row">SHA-256 (v6.0.0)</th>
-                <td><code id="specSha256">156b9e8f04b264630114dbbd05e984bdd03be31eec83817b6ad983190c4b5784</code></td>
+                <th scope="row">SHA-256 (v6.1.0)</th>
+                <td><code id="specSha256">c8dc421b671f83a7039200198b098aeae116f01c16cdbf681f17b148460bb3cb</code></td>
               </tr>
               <tr>
                 <th scope="row">Сетевой доступ и AI Handoff</th>
@@ -919,12 +919,12 @@ sha256sum BlackLauncher-v6.0.0-release.apk</code></pre>
                 <td id="specTests"><strong>56 / 56 JUnit4</strong> (12 наборов) + <code>lintVitalRelease</code> + Waydroid E2E (<code>0</code> фатальных сбоев)</td>
               </tr>
               <tr>
-                <th scope="row">Фреймтайм (Waydroid v6.0.0)</th>
-                <td id="specGfxInfo"><strong>50-й перц. 6 мс</strong> (GPU 3 мс) · 90-й перц. 12 мс (GPU 6 мс) · 95-й перц. 15 мс (GPU 8 мс) · Jank <strong>0.98%</strong> (22 / 2246 кадров, 0 slow bitmap uploads)</td>
+                <th scope="row">Фреймтайм (Waydroid v6.1.0)</th>
+                <td id="specGfxInfo"><strong>50-й перц. 5 мс</strong> (GPU 3 мс) · 90-й перц. 12 мс (GPU 6 мс) · 95-й перц. 14 мс (GPU 9 мс) · Jank <strong>2.86%</strong> (7 / 245 кадров, 0 slow bitmap uploads)</td>
               </tr>
               <tr>
-                <th scope="row">Память (Waydroid v6.0.0)</th>
-                <td id="specMemInfo">Dalvik Heap Alloc <strong>6.03 МБ</strong> (6 172 КБ · Java Heap PSS 19.30 МБ · Total PSS 121.82 МБ · 0 сокетов · 0 WebView)</td>
+                <th scope="row">Память (Waydroid v6.1.0)</th>
+                <td id="specMemInfo">Java Heap PSS <strong>9.63 МБ</strong> (9 864 КБ · Total PSS 75.31 МБ · Warm launch ИИ-Студия 52 мс / Настройки 81 мс · 0 сокетов · 0 WebView)</td>
               </tr>
               <tr>
                 <th scope="row">Лицензия и код</th>
@@ -941,10 +941,11 @@ sha256sum BlackLauncher-v6.0.0-release.apk</code></pre>
     <div class="container footer-inner">
       <div class="footer-brand">
         <img src="assets/icon-stealth-apex.svg" alt="" width="24" height="24">
-        <span>Black Launcher v6.0.0 · Void Synthesis · MIT License</span>
+        <span>Black Launcher v6.1.0 · Obsidian Precision · MIT License</span>
       </div>
       <div class="footer-links">
-        <a href="https://github.com/blinoed-UWU/BlackLauncher/releases/tag/v6.0.0" target="_blank" rel="noopener">Релиз v6.0.0</a>
+        <a href="https://github.com/blinoed-UWU/BlackLauncher/releases/tag/v6.1.0" target="_blank" rel="noopener">Релиз v6.1.0</a>
+        <a href="https://github.com/blinoed-UWU/BlackLauncher/blob/main/DESIGN.md" target="_blank" rel="noopener">DESIGN.md</a>
         <a href="https://github.com/blinoed-UWU/BlackLauncher/blob/main/SECURITY.md" target="_blank" rel="noopener">Безопасность</a>
         <a href="https://github.com/blinoed-UWU/BlackLauncher/blob/main/docs/NEURAL_EXTENSIONS_SPEC.md" target="_blank" rel="noopener">Спецификация ИИ-модулей</a>
         <a href="https://github.com/blinoed-UWU/BlackLauncher/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>

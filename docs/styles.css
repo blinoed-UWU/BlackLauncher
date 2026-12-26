@@ -1,22 +1,46 @@
 :root {
   --void: #000000;
-  --obsidian: #090b10;
-  --surface: #11151f;
-  --surface-hover: #181d2b;
-  --line: #1e2433;
-  --line-strong: #2d354a;
-  --titanium: #f3f5f9;
-  --pewter: #a0a8ba;
-  --muted: #8b95ad;
+  --obsidian: #0b0c10;
+  --surface: #12141b;
+  --surface-hover: #191c26;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --divider: rgba(255, 255, 255, 0.07);
+  --titanium: #f5f6fa;
+  --pewter: #a1a7b8;
+  --muted: #828a9e;
   --signal: #38bdf8;
   --emerald: #34d399;
   --amber: #f59e0b;
-  --crimson: #fb7185;
+  --crimson: #f87171;
   --radius-sm: 10px;
   --radius-md: 16px;
   --radius-lg: 22px;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'IBM Plex Sans', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+::selection {
+  background: rgba(56, 189, 248, 0.28);
+  color: var(--titanium);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--void);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
 }
 
 *,
@@ -318,6 +342,7 @@ h1 {
   margin: 0;
   font-size: 0.94rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--titanium);
 }
 
@@ -329,16 +354,17 @@ h1 {
 }
 
 .phone-frame {
-  width: min(318px, 100%);
+  position: relative;
+  width: min(322px, 100%);
   padding: 10px;
-  border-radius: 36px;
-  background: var(--obsidian);
+  border-radius: 38px;
+  background: linear-gradient(160deg, #161922 0%, #090a0e 60%, #06070a 100%);
   border: 1px solid var(--line-strong);
-  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 32px 72px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .phone-screen-wrap {
-  border-radius: 27px;
+  border-radius: 29px;
   overflow: hidden;
   background: #000000;
   aspect-ratio: 9 / 20;
@@ -349,6 +375,7 @@ h1 {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .stage-caption {
@@ -437,7 +464,8 @@ h2 {
   background: var(--obsidian);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  padding: 22px 24px;
+  padding: 24px 26px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   display: grid;
   gap: 20px;
 }
@@ -661,18 +689,18 @@ h2 {
   position: relative;
   width: min(338px, 100%);
   min-height: 636px;
-  border-radius: 36px;
+  border-radius: 38px;
   padding: 14px 14px 16px;
   background: #000000;
   border: 1px solid var(--line-strong);
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.88);
+  box-shadow: 0 32px 76px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  --mock-card-bg: #080a0f;
-  --mock-card-border: #1e2433;
+  --mock-card-bg: rgba(11, 12, 16, 0.94);
+  --mock-card-border: rgba(255, 255, 255, 0.09);
   --mock-blur: 0px;
-  --mock-rim: transparent;
+  --mock-rim: rgba(255, 255, 255, 0.16);
   --bento-radius: 28px;
   --parallax-x: 0px;
 }
@@ -712,15 +740,15 @@ h2 {
 .atelier-phone.ambient-stardust .phone-ambient-canvas {
   opacity: 1;
   background-image:
-    radial-gradient(1.5px 1.5px at 34px 72px, rgba(243, 245, 249, 0.55), transparent),
-    radial-gradient(1px 1px at 142px 48px, rgba(243, 245, 249, 0.38), transparent),
-    radial-gradient(1.6px 1.6px at 268px 108px, var(--atelier-accent), transparent),
-    radial-gradient(1.2px 1.2px at 84px 196px, rgba(243, 245, 249, 0.42), transparent),
-    radial-gradient(1.4px 1.4px at 224px 238px, rgba(243, 245, 249, 0.46), transparent),
-    radial-gradient(1.5px 1.5px at 56px 342px, var(--atelier-accent), transparent),
-    radial-gradient(1px 1px at 188px 392px, rgba(243, 245, 249, 0.36), transparent),
-    radial-gradient(1.5px 1.5px at 282px 468px, rgba(243, 245, 249, 0.48), transparent),
-    radial-gradient(1.2px 1.2px at 112px 524px, var(--atelier-accent), transparent);
+    radial-gradient(1.5px 1.5px at 34px 72px, rgba(243, 245, 249, 0.55) 0 1px, transparent 1.4px),
+    radial-gradient(1px 1px at 142px 48px, rgba(243, 245, 249, 0.38) 0 0.9px, transparent 1.2px),
+    radial-gradient(1.6px 1.6px at 268px 108px, rgba(56, 189, 248, 0.65) 0 1px, transparent 1.4px),
+    radial-gradient(1.2px 1.2px at 84px 196px, rgba(243, 245, 249, 0.42) 0 0.9px, transparent 1.2px),
+    radial-gradient(1.4px 1.4px at 224px 238px, rgba(243, 245, 249, 0.46) 0 1px, transparent 1.3px),
+    radial-gradient(1.5px 1.5px at 56px 342px, rgba(56, 189, 248, 0.65) 0 1px, transparent 1.4px),
+    radial-gradient(1px 1px at 188px 392px, rgba(243, 245, 249, 0.36) 0 0.9px, transparent 1.2px),
+    radial-gradient(1.5px 1.5px at 282px 468px, rgba(243, 245, 249, 0.48) 0 1px, transparent 1.3px),
+    radial-gradient(1.2px 1.2px at 112px 524px, rgba(56, 189, 248, 0.65) 0 1px, transparent 1.3px);
 }
 
 .atelier-phone.ambient-dots .phone-ambient-canvas {
@@ -752,10 +780,10 @@ h2 {
 /* Surface modes */
 .atelier-phone.surface-oled {
   background: #000000;
-  --mock-card-bg: rgba(9, 12, 18, 0.9);
-  --mock-card-border: #1d2332;
+  --mock-card-bg: rgba(11, 12, 16, 0.94);
+  --mock-card-border: rgba(255, 255, 255, 0.09);
   --mock-blur: 0px;
-  --mock-rim: transparent;
+  --mock-rim: rgba(255, 255, 255, 0.16);
 }
 
 .atelier-phone.surface-smoked {
@@ -859,7 +887,7 @@ h2 {
 .mini-seg {
   display: inline-flex;
   gap: 3px;
-  padding: 2px;
+  padding: 4px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--mock-card-border);
@@ -870,9 +898,9 @@ h2 {
   background: transparent;
   color: var(--pewter);
   border-radius: 7px;
-  padding: 3px 8px;
+  padding: 4px 8px;
   font-family: var(--font-mono);
-  font-size: 0.67rem;
+  font-size: 0.7rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -1473,7 +1501,7 @@ h2 {
 
 .fws-label {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   color: var(--atelier-accent);
 }
 
@@ -1544,7 +1572,7 @@ h2 {
 
 .fws-mini-pill {
   font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-size: 0.7rem;
   padding: 2px 7px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.06);
@@ -1586,7 +1614,7 @@ h2 {
   background: transparent;
   color: var(--atelier-accent);
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   cursor: pointer;
   padding: 2px 4px;
 }
@@ -1627,32 +1655,35 @@ h2 {
 .focus-schedule-bar {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--mock-card-border);
 }
 
 .sched-chip {
-  border: 1px solid var(--mock-card-border);
-  background: rgba(255, 255, 255, 0.03);
+  border: 0;
+  background: transparent;
   color: var(--pewter);
-  border-radius: 999px;
-  padding: 4px 6px;
+  border-radius: 9px;
+  padding: 5px 6px;
   font-family: inherit;
   font-size: 0.69rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   text-align: center;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
 .sched-chip:hover {
   color: var(--titanium);
-  border-color: var(--atelier-accent);
 }
 
 .sched-chip.is-active {
   background: var(--atelier-accent);
   color: #000000;
-  border-color: var(--atelier-accent);
 }
 
 /* Favorite Pills with Inline Alerts */
@@ -1791,7 +1822,7 @@ h2 {
   border-radius: 999px;
   padding: 3px 8px;
   font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: 0.7rem;
   cursor: pointer;
 }
 
@@ -2113,6 +2144,7 @@ h2 {
   background: var(--obsidian);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
+  padding: 4px 6px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -2503,6 +2535,7 @@ input[type="color"] {
   background: var(--obsidian);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
+  padding: 4px 6px;
   overflow-x: auto;
 }
 

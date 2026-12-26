@@ -515,11 +515,13 @@ class CellGridLayout(
             }
         }
 
+        val categoryRu = com.blacklauncher.app.model.AppCategory.entries
+            .firstOrNull { it == entry.category }?.titleRu ?: "Приложение"
         val subtitleFallback = when {
             !liveSnippet.isNullOrBlank() -> liveSnippet
             appTags.isNotEmpty() -> appTags.take(2).joinToString(" ") { "#$it" }
             entry.focusBucket != AppFocusBucket.ANY -> "Фокус: ${entry.focusBucket.titleRu}"
-            else -> "Нажми для запуска"
+            else -> categoryRu
         }
         val subtitleIsAccent = liveSnippet.isNullOrBlank() && (appTags.isNotEmpty() || entry.focusBucket != AppFocusBucket.ANY)
 
@@ -582,6 +584,13 @@ class CellGridLayout(
 
                 row.addView(iconBox)
                 row.addView(textCol)
+                row.addView(android.widget.ImageView(context).apply {
+                    setImageDrawable(UiKit.tintedIcon(context, com.blacklauncher.app.R.drawable.ic_chevron_right, 15f, UiKit.COLOR_TEXT_MUTED))
+                    alpha = 0.65f
+                    layoutParams = LinearLayout.LayoutParams(UiKit.dp(context, 16f), UiKit.dp(context, 16f)).apply {
+                        marginStart = UiKit.dp(context, 4f)
+                    }
+                })
                 row
             }
 
@@ -696,26 +705,81 @@ class CellGridLayout(
                 }
                 col.addView(headerRow)
 
-                // Middle Live Notification / Context Snippet
-                val snippetView = TextView(context).apply {
-                    text = subtitleFallback
-                    textSize = 11.5f
-                    setTextColor(
-                        when {
-                            !liveSnippet.isNullOrBlank() -> UiKit.COLOR_TEXT_PRIMARY
-                            subtitleIsAccent -> accentColor
-                            else -> UiKit.COLOR_TEXT_SECONDARY
-                        }
+                // Middle Live Notification / Structured Info Well (eliminates dead empty space)
+                val infoWell = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.TOP or Gravity.START
+                    val wp = UiKit.dp(context, 10f)
+                    setPadding(wp, UiKit.dp(context, 9f), wp, UiKit.dp(context, 9f))
+                    background = UiKit.roundedBg(
+                        Color.argb(16, 255, 255, 255),
+                        UiKit.dp(context, 12f).toFloat(),
+                        UiKit.COLOR_BORDER,
+                        1
                     )
-                    maxLines = 2
-                    ellipsize = TextUtils.TruncateAt.END
-                    gravity = Gravity.CENTER_VERTICAL
                     layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply {
-                        topMargin = UiKit.dp(context, 4f)
-                        bottomMargin = UiKit.dp(context, 4f)
+                        topMargin = UiKit.dp(context, 8f)
+                        bottomMargin = UiKit.dp(context, 8f)
                     }
                 }
-                col.addView(snippetView)
+                val metaHeader = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                metaHeader.addView(TextView(context).apply {
+                    text = if (!liveSnippet.isNullOrBlank()) "УВЕДОМЛЕНИЕ" else entry.category.titleRu.uppercase()
+                    textSize = 9.5f
+                    letterSpacing = 0.09f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                    setTextColor(if (!liveSnippet.isNullOrBlank()) accentColor else UiKit.COLOR_TEXT_MUTED)
+                    layoutParams = LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+                })
+                if (entry.launchCount > 0) {
+                    metaHeader.addView(TextView(context).apply {
+                        text = "${entry.launchCount}×"
+                        textSize = 9.5f
+                        fontFeatureSettings = "tnum"
+                        setTextColor(UiKit.COLOR_TEXT_MUTED)
+                    })
+                }
+                infoWell.addView(metaHeader)
+                infoWell.addView(TextView(context).apply {
+                    text = when {
+                        !liveSnippet.isNullOrBlank() -> liveSnippet
+                        appTags.isNotEmpty() -> appTags.take(2).joinToString(" · ") { "#$it" }
+                        entry.focusBucket != AppFocusBucket.ANY -> "Профиль: ${entry.focusBucket.titleRu}"
+                        else -> "Быстрый доступ"
+                    }
+                    textSize = 12f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(if (subtitleIsAccent) accentColor else UiKit.COLOR_TEXT_PRIMARY)
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                    setPadding(0, UiKit.dp(context, 5f), 0, 0)
+                })
+                if (appTags.isNotEmpty() && !liveSnippet.isNullOrBlank()) {
+                    infoWell.addView(TextView(context).apply {
+                        text = appTags.take(2).joinToString(" · ") { "#$it" }
+                        textSize = 10f
+                        setTextColor(accentColor)
+                        setPadding(0, UiKit.dp(context, 4f), 0, 0)
+                    })
+                } else {
+                    infoWell.addView(View(context).apply {
+                        layoutParams = LinearLayout.LayoutParams(1, 0, 1f)
+                    })
+                    infoWell.addView(TextView(context).apply {
+                        text = if (entry.focusBucket != AppFocusBucket.ANY) {
+                            "Фокус: ${entry.focusBucket.titleRu}"
+                        } else {
+                            "Bento ${spanX}×${spanY}"
+                        }
+                        textSize = 10f
+                        fontFeatureSettings = "tnum"
+                        setTextColor(UiKit.COLOR_TEXT_MUTED)
+                    })
+                }
+                col.addView(infoWell)
 
                 // Bottom Clickable Android App Shortcut Chips (up to 2)
                 val shortcuts = repo.getAppShortcuts(entry).take(2)
@@ -981,6 +1045,7 @@ class CellGridLayout(
             layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f)
         }
 
+        val showSubLabels = spanX >= 2 && spanY >= 2 && gridCols == 2 && rows <= 6
         for (r in 0 until gridRows) {
             val rowView = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -990,15 +1055,31 @@ class CellGridLayout(
             for (c in 0 until gridCols) {
                 val idx = r * gridCols + c
                 val subSlot = FrameLayout(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
+                    layoutParams = LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
+                        val m = UiKit.dp(context, if (showSubLabels) 3f else 2f)
+                        setMargins(m, m, m, m)
+                    }
                     clipChildren = false
                 }
                 if (idx < members.size && idx < maxVisibleSlots) {
                     val memberApp = members[idx]
+                    val well = LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER
+                        val wp = UiKit.dp(context, 4f)
+                        setPadding(wp, wp, wp, wp)
+                        layoutParams = FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+                        background = if (showSubLabels) {
+                            UiKit.rippleRounded(Color.argb(14, 255, 255, 255), UiKit.dp(context, 13f).toFloat(), UiKit.COLOR_BORDER, 1)
+                        } else {
+                            UiKit.rippleRounded(Color.TRANSPARENT, UiKit.dp(context, 10f).toFloat())
+                        }
+                    }
+                    val effectiveIconDp = if (showSubLabels) (subIconDp - 5f).coerceAtLeast(30f) else subIconDp
+                    val effectiveIconPx = UiKit.dp(context, effectiveIconDp)
                     val iconHolder = FrameLayout(context).apply {
-                        layoutParams = FrameLayout.LayoutParams(subIconPx, subIconPx, Gravity.CENTER)
+                        layoutParams = LinearLayout.LayoutParams(effectiveIconPx, effectiveIconPx)
                         clipChildren = false
-                        background = UiKit.rippleRounded(Color.TRANSPARENT, UiKit.dp(context, 10f).toFloat())
                     }
                     val img = ImageView(context).apply {
                         layoutParams = FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
@@ -1006,11 +1087,11 @@ class CellGridLayout(
                     }
                     val tagKey = "bento_folder:${item.id}:${memberApp.key.flatten()}"
                     img.tag = tagKey
-                    val immediate = iconCache.getCachedImmediate(memberApp, prefs, subIconPx)
+                    val immediate = iconCache.getCachedImmediate(memberApp, prefs, effectiveIconPx)
                     if (immediate != null) {
                         img.setImageBitmap(immediate)
                     } else {
-                        iconCache.loadAsync(memberApp, prefs, subIconPx) { bmp ->
+                        iconCache.loadAsync(memberApp, prefs, effectiveIconPx) { bmp ->
                             if (img.tag == tagKey && bmp != null) {
                                 img.setImageBitmap(bmp)
                             }
@@ -1022,17 +1103,31 @@ class CellGridLayout(
                         UiKit.bindBadge(dot, memberApp.badgeCount, false, accentColor)
                         iconHolder.addView(dot)
                     }
-                    iconHolder.setOnClickListener { v ->
+                    well.addView(iconHolder)
+                    if (showSubLabels) {
+                        well.addView(TextView(context).apply {
+                            text = memberApp.displayLabel
+                            textSize = 9.5f
+                            setTextColor(UiKit.COLOR_TEXT_SECONDARY)
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                            gravity = Gravity.CENTER_HORIZONTAL
+                            layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                                topMargin = UiKit.dp(context, 3f)
+                            }
+                        })
+                    }
+                    well.setOnClickListener { v ->
                         onLaunchApp?.invoke(memberApp, v)
                     }
-                    iconHolder.setOnLongClickListener {
+                    well.setOnLongClickListener {
                         onLongPressFolder?.invoke(item, hostFrame)
                         true
                     }
-                    TactileSpringHelper.attachPressSpring(iconHolder) {
+                    TactileSpringHelper.attachPressSpring(well) {
                         prefs.springMicroPress && TactileSpringHelper.isMotionAllowed(context, repo.tuning.value)
                     }
-                    subSlot.addView(iconHolder)
+                    subSlot.addView(well)
                 } else {
                     subSlot.setOnClickListener { onOpenFolder?.invoke(item) }
                     subSlot.setOnLongClickListener {

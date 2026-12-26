@@ -19,8 +19,8 @@ android {
         applicationId = "com.blacklauncher.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "6.0.0"
+        versionCode = 7
+        versionName = "6.1.0"
 
         vectorDrawables {
             useSupportLibrary = false
@@ -84,7 +84,7 @@ android {
 }
 
 base {
-    archivesName.set("BlackLauncher-v6.0.0")
+    archivesName.set("BlackLauncher-v6.1.0")
 }
 
 dependencies {
