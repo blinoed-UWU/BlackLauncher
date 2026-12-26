@@ -9,3 +9,5 @@ keystore.properties
 keystore/
 *.jks
 *.keystore
+.impeccable/config.local.json
+.impeccable/hook.cache.json
